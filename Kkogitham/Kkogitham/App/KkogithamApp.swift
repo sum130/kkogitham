@@ -10,23 +10,19 @@ import SwiftData
 
 @main
 struct KkogithamApp: App {
-    
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Note.self,
-        ])
-        let modelConfiguration = ModelConfiguration(
-            schema: schema,
-            isStoredInMemoryOnly: false,
-            cloudKitDatabase: .none
-        )
+    private let sharedModelContainer: ModelContainer
 
+    init() {
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            // 로컬 위치/지오펜싱 테스트: cloudKitDatabase = .none
+            self.sharedModelContainer = try KkogithamModelContainer.create(
+                isStoredInMemoryOnly: false,
+                isCloudKitEnabled: false
+            )
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
-    }()
+    }
 
     var body: some Scene {
         WindowGroup {
