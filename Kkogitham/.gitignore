@@ -1,0 +1,29 @@
+
+# macOS
+.DS_Store
+
+# Xcode 사용자별 설정
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.moved-aside
+timeline.xctimeline
+playground.xcworkspace
+
+# 빌드 산출물
+build/
+DerivedData/
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# 비밀 값 (나중에 API 키 등을 xcconfig로 분리할 때 사용)
+Secrets.xcconfig
+
+# 실측 로그 (Debug 화면에서 내보낸 파일)
+*.geolog
