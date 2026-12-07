@@ -7,57 +7,51 @@
 
 import Foundation
 import SwiftData
+import CoreLocation
 
 @Model
-final class Note {
-    // CloudKit 추후 연동을 대비해 모든 필드에 기본값 지정 & @Attribute(.unique) 미사용
-    var id: UUID = UUID()
-    var latitude: Double = 0.0
-    var longitude: Double = 0.0
-    var placeName: String = ""
-    var content: String = ""
+public final class Note {
+    public var id: UUID = UUID()
+    public var placeName: String = ""
+    public var content: String = ""
     
-    @Attribute(.externalStorage)
-    var photoData: Data?
+    public var latitude: Double = 0.0
+    public var longitude: Double = 0.0
+    public var unlockRadiusMeters: Double = 50.0
     
-    var themeRawValue: String = "classic"
-    var createdAt: Date = Date()
-    var unlockDate: Date?
-    var isUnlocked: Bool = false
-    var unlockedAt: Date?
-    var weatherSummary: String?
+    public var createdAt: Date = Date()
+    public var unlockDate: Date = Date()
+    public var isUnlocked: Bool = false
+    public var unlockedAt: Date? = nil
     
-    // 친구 공유 대비 필드 (1차적으로 로컬 테스트용으로 활용)
-    var isShared: Bool = false
-    var isReceived: Bool = false
-    var senderName: String?
+    public var isShared: Bool = false
+    public var cloudRecordName: String? = nil
 
-    init(
-        latitude: Double,
-        longitude: Double,
+    public init(
+        id: UUID = UUID(),
         placeName: String,
         content: String,
-        photoData: Data? = nil,
-        themeRawValue: String = "classic",
-        unlockDate: Date? = nil,
-        weatherSummary: String? = nil,
+        latitude: Double,
+        longitude: Double,
+        unlockRadiusMeters: Double = 50.0,
+        createdAt: Date = Date(),
+        unlockDate: Date,
+        isUnlocked: Bool = false,
+        unlockedAt: Date? = nil,
         isShared: Bool = false,
-        isReceived: Bool = false,
-        senderName: String? = nil
+        cloudRecordName: String? = nil
     ) {
-        self.id = UUID()
-        self.latitude = latitude
-        self.longitude = longitude
+        self.id = id
         self.placeName = placeName
         self.content = content
-        self.photoData = photoData
-        self.themeRawValue = themeRawValue
-        self.createdAt = Date()
+        self.latitude = latitude
+        self.longitude = longitude
+        self.unlockRadiusMeters = unlockRadiusMeters
+        self.createdAt = createdAt
         self.unlockDate = unlockDate
-        self.isUnlocked = false
-        self.weatherSummary = weatherSummary
+        self.isUnlocked = isUnlocked
+        self.unlockedAt = unlockedAt
         self.isShared = isShared
-        self.isReceived = isReceived
-        self.senderName = senderName
+        self.cloudRecordName = cloudRecordName
     }
 }
