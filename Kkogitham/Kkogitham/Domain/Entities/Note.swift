@@ -7,7 +7,6 @@
 
 import Foundation
 import SwiftData
-import CoreLocation
 
 @Model
 public final class Note {
@@ -17,7 +16,6 @@ public final class Note {
     
     public var latitude: Double = 0.0
     public var longitude: Double = 0.0
-    public var unlockRadiusMeters: Double = 50.0
     
     public var createdAt: Date = Date()
     public var unlockDate: Date = Date()
@@ -33,7 +31,6 @@ public final class Note {
         content: String,
         latitude: Double,
         longitude: Double,
-        unlockRadiusMeters: Double = 50.0,
         createdAt: Date = Date(),
         unlockDate: Date,
         isUnlocked: Bool = false,
@@ -46,7 +43,6 @@ public final class Note {
         self.content = content
         self.latitude = latitude
         self.longitude = longitude
-        self.unlockRadiusMeters = unlockRadiusMeters
         self.createdAt = createdAt
         self.unlockDate = unlockDate
         self.isUnlocked = isUnlocked
