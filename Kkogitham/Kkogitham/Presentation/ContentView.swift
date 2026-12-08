@@ -19,6 +19,9 @@ struct ContentView: View {
     enum AppTab {
         case map
         case archive
+        #if DEBUG
+        case debug
+        #endif
     }
     
     private var repository: SwiftDataNoteRepository {
@@ -84,7 +87,7 @@ struct ContentView: View {
                                             Text(note.placeName.isEmpty ? "알 수 없는 장소" : note.placeName)
                                                 .font(.headline)
                                                 .foregroundStyle(.primary)
-                                            Text(note.isUnlocked ? note.content : "반경 \(Int(note.unlockRadiusMeters))m 안에 도착하면 열려요")
+                                            Text(note.isUnlocked ? note.content : "반경 \(Int(GeofencePolicy.provisional.unlockRadiusMeters))m 안에 도착하면 열려요")
                                                 .font(.subheadline)
                                                 .foregroundStyle(.secondary)
                                         }
@@ -110,14 +113,21 @@ struct ContentView: View {
                 Label("보관함", systemImage: "archivebox")
             }
             .tag(AppTab.archive)
+            
+            #if DEBUG
+            GeofenceDebugView()
+                .tabItem { Label("실측", systemImage: "scope") }
+                .tag(AppTab.debug)
+            #endif
         }
         .sheet(isPresented: $isDropSheetPresented) {
             NoteDropTestSheet { placeName, content, unlockDate in
+                let here = LocationService.shared.lastSample?.coordinate
                 let newNote = Note(
                     placeName: placeName,
                     content: content,
-                    latitude: 37.5838,
-                    longitude: 127.0588,
+                    latitude: here?.latitude ?? 37.5838,
+                    longitude: here?.longitude ?? 127.0588,
                     unlockDate: unlockDate
                 )
                 try? repository.save(newNote)
@@ -148,7 +158,7 @@ struct ContentView: View {
                                 .foregroundStyle(.orange)
                             Text("아직 봉인된 쪽지예요")
                                 .font(.headline)
-                            Text("반경 \(Int(note.unlockRadiusMeters))m 이내에 도착하면 내용을 확인할 수 있어요.")
+                            Text("반경 \(Int(GeofencePolicy.provisional.unlockRadiusMeters))m 이내에 도착하면 내용을 확인할 수 있어요.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
