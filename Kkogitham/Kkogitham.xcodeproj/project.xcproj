@@ -25,12 +25,14 @@
             "Info.plist",
             "KkogithamTests/GeofenceSelectorTests.swift",
             "KkogithamTests/UnlockEvaluatorTests.swift",
+            "KkogithamTests/UnlockViewModelTests.swift",
           ],
         }, {
           "target": "KkogithamTests",
           "inclusions": [
             "KkogithamTests/GeofenceSelectorTests.swift",
             "KkogithamTests/UnlockEvaluatorTests.swift",
+            "KkogithamTests/UnlockViewModelTests.swift",
           ],
         },
       ],
