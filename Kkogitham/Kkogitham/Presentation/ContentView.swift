@@ -135,59 +135,7 @@ struct ContentView: View {
             .presentationDetents([.medium, .large])
         }
         .fullScreenCover(item: $unlockedNoteToPresent) { note in
-            NavigationStack {
-                VStack(spacing: 20) {
-                    Text(note.placeName.isEmpty ? "알 수 없는 장소" : note.placeName)
-                        .font(.title2.bold())
-                    
-                    Text("목표 시각: \(note.unlockDate.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    
-                    if note.isUnlocked {
-                        Text(note.content)
-                            .font(.body)
-                            .padding()
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color(.secondarySystemGroupedBackground))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                    } else {
-                        VStack(spacing: 8) {
-                            Image(systemName: "lock.fill")
-                                .font(.title)
-                                .foregroundStyle(.orange)
-                            Text("아직 봉인된 쪽지예요")
-                                .font(.headline)
-                            Text("반경 \(Int(GeofencePolicy.provisional.unlockRadiusMeters))m 이내에 도착하면 내용을 확인할 수 있어요.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                        }
-                        .padding(24)
-                        .frame(maxWidth: .infinity)
-                        .background(Color(.secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        
-                        Button("봉인 해제 테스트 (markAsUnlocked)") {
-                            try? repository.markAsUnlocked(id: note.id)
-                            // 모달을 닫지 않고 바로 해금된 본문을 확인하려면 아래 줄 유지, 닫으려면 nil 할당
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    
-                    Spacer()
-                }
-                .padding()
-                .navigationTitle("봉인 해제 모달")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("닫기") {
-                            unlockedNoteToPresent = nil
-                        }
-                    }
-                }
-            }
+            NoteDetailView(note: note, repository: repository, location: LocationService.shared)
         }
     }
     
