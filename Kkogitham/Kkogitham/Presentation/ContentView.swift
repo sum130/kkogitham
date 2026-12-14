@@ -32,34 +32,22 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             // 메인 지도 탭 (Features/Map/MapView)
             NavigationStack {
-                ZStack(alignment: .bottom) {
-                    Color(.systemGroupedBackground)
-                        .ignoresSafeArea()
-                    
-                    VStack(spacing: 12) {
-                        Image(systemName: "map.fill")
-                            .font(.system(size: 40))
-                            .foregroundStyle(.secondary)
-                        Text("지도 화면 준비 중 (저장된 쪽지: \(notes.count)개)")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                NoteMapView(notes: notes, location: LocationService.shared)
+                    .safeAreaInset(edge: .bottom) {
+                        Button {
+                            isComposePresented = true
+                        } label: {
+                            Label("지금 여기에 쪽지 묻기", systemImage: "plus")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.capsulePurple)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
                     }
-                    .frame(maxHeight: .infinity)
-                    
-                    Button {
-                        isComposePresented = true
-                    } label: {
-                        Label("지금 여기에 쪽지 묻기", systemImage: "plus")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 16)
-                }
-                .navigationTitle("꼬깃함")
-                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(.hidden, for: .navigationBar)
             }
             .fullScreenCover(isPresented: $isComposePresented) {
                 DropComposeView(repository: repository, location: LocationService.shared)
