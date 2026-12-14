@@ -24,6 +24,10 @@ public final class Note {
     
     public var isShared: Bool = false
     public var cloudRecordName: String? = nil
+    
+    @Attribute(.externalStorage) public var photoData: Data? = nil
+    public var isReceived: Bool = false
+    public var senderName: String = ""
 
     public init(
         id: UUID = UUID(),
@@ -36,7 +40,10 @@ public final class Note {
         isUnlocked: Bool = false,
         unlockedAt: Date? = nil,
         isShared: Bool = false,
-        cloudRecordName: String? = nil
+        cloudRecordName: String? = nil,
+        photoData: Data? = nil,
+        isReceived: Bool = false,
+        senderName: String = "",
     ) {
         self.id = id
         self.placeName = placeName
@@ -49,5 +56,8 @@ public final class Note {
         self.unlockedAt = unlockedAt
         self.isShared = isShared
         self.cloudRecordName = cloudRecordName
+        self.photoData = photoData
+        self.isReceived = isReceived
+        self.senderName = senderName
     }
 }
