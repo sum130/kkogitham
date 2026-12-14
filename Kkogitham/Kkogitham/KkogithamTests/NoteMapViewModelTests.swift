@@ -175,3 +175,37 @@ final class NoteMapViewModelTests: XCTestCase {
         XCTAssertEqual(vm.locationStatus, .failed)
     }
 }
+
+@MainActor
+final class NoteClustererTests: XCTestCase {
+    /// 위도 0.0001도는 약 11m
+    private func point(latitude: Double) -> ClusterPoint {
+        ClusterPoint(id: UUID(), coordinate: Coordinate(latitude: latitude, longitude: 127.0))
+    }
+
+    func test_noPoints_noClusters() {
+        XCTAssertTrue(NoteClusterer.cluster([], radiusMeters: 50).isEmpty)
+    }
+
+    func test_nearPoints_groupedWithCenterAndSpread() {
+        let points = [point(latitude: 37.5), point(latitude: 37.5002)]
+
+        let clusters = NoteClusterer.cluster(points, radiusMeters: 50)
+
+        XCTAssertEqual(clusters.map(\.ids), [points.map(\.id)])
+        XCTAssertEqual(clusters[0].center.latitude, 37.5001, accuracy: 0.000001)
+        XCTAssertEqual(clusters[0].spreadMeters, 22, accuracy: 1)
+    }
+
+    func test_farPoints_stayApart() {
+        let points = [point(latitude: 37.5), point(latitude: 37.51)]
+
+        XCTAssertEqual(NoteClusterer.cluster(points, radiusMeters: 50).count, 2)
+    }
+
+    func test_largerRadius_mergesFarPoints() {
+        let points = [point(latitude: 37.5), point(latitude: 37.51)]
+
+        XCTAssertEqual(NoteClusterer.cluster(points, radiusMeters: 2000).count, 1)
+    }
+}

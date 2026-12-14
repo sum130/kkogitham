@@ -14,6 +14,9 @@ struct NoteMapView: View {
     @State private var viewModel: NoteMapViewModel
     @State private var cameraPosition: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var selectedNoteID: UUID?
+    /// 이 거리 안의 핀은 하나로 묶는다. 지도를 확대·축소할 때마다 다시 정한다.
+    @State private var clusterRadiusMeters: Double = 30
+    @State private var pickingCluster: NoteCluster?
     @Environment(\.openURL) private var openURL
 
     init(notes: [Note], location: any LocationProviding, onOpen: @escaping (Note) -> Void) {
@@ -26,19 +29,33 @@ struct NoteMapView: View {
         Map(position: $cameraPosition) {
             UserAnnotation { _ in userDot }
 
-            ForEach(viewModel.mapNotes(from: notes)) { note in
-                Annotation(
-                    note.placeName.isEmpty ? "알 수 없는 장소" : note.placeName,
-                    coordinate: CLLocationCoordinate2D(latitude: note.latitude, longitude: note.longitude)
-                ) {
-                    Button {
-                        selectedNoteID = note.id
-                    } label: {
-                        CapsuleOrb(isLocked: !viewModel.isReleased(note), size: note.id == selectedNoteID ? 48 : 36)
+            ForEach(clusters) { cluster in
+                if cluster.ids.count > 1 {
+                    Annotation("", coordinate: coordinate(cluster.center)) {
+                        clusterPin(cluster)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(viewModel.isReleased(note) ? "열람일이 된 캡슐" : "아직 잠긴 캡슐")
+                } else if let note = notes.first(where: { $0.id == cluster.id }) {
+                    Annotation(
+                        note.placeName.isEmpty ? "알 수 없는 장소" : note.placeName,
+                        coordinate: coordinate(Coordinate(latitude: note.latitude, longitude: note.longitude))
+                    ) {
+                        notePin(note)
+                    }
                 }
+            }
+        }
+        .onMapCameraChange(frequency: .onEnd) { context in
+            // 화면 세로의 약 6%(핀 하나 크기)를 미터로 바꾼 값. 위도 1도는 약 111km
+            clusterRadiusMeters = max(10, context.region.span.latitudeDelta * 111_000 * 0.06)
+        }
+        .confirmationDialog(
+            "어떤 캡슐을 열어볼까요?",
+            isPresented: Binding(get: { pickingCluster != nil }, set: { if !$0 { pickingCluster = nil } }),
+            titleVisibility: .visible,
+            presenting: pickingCluster
+        ) { cluster in
+            ForEach(notes.filter { cluster.ids.contains($0.id) }) { note in
+                Button(pickerTitle(for: note)) { selectedNoteID = note.id }
             }
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
@@ -54,6 +71,66 @@ struct NoteMapView: View {
             TimelineView(.periodic(from: .now, by: 5)) { _ in cardArea }
         }
         .task { await viewModel.refreshLocation() }
+    }
+
+    // MARK: 핀
+
+    private var clusters: [NoteCluster] {
+        let points = viewModel.mapNotes(from: notes).map {
+            ClusterPoint(id: $0.id, coordinate: Coordinate(latitude: $0.latitude, longitude: $0.longitude))
+        }
+        return NoteClusterer.cluster(points, radiusMeters: clusterRadiusMeters)
+    }
+
+    private func coordinate(_ value: Coordinate) -> CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: value.latitude, longitude: value.longitude)
+    }
+
+    private func notePin(_ note: Note) -> some View {
+        Button {
+            selectedNoteID = note.id
+        } label: {
+            CapsuleOrb(isLocked: !viewModel.isReleased(note), size: note.id == selectedNoteID ? 48 : 36)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(viewModel.isReleased(note) ? "열람일이 된 캡슐" : "아직 잠긴 캡슐")
+    }
+
+    private func clusterPin(_ cluster: NoteCluster) -> some View {
+        Button {
+            open(cluster)
+        } label: {
+            Text("\(cluster.ids.count)")
+                .font(.subheadline.bold())
+                .foregroundStyle(.primary)
+                .frame(width: 40, height: 40)
+                .background(Color(red: 0.83, green: 0.71, blue: 0.90), in: Circle())
+                .overlay(Circle().stroke(.white, lineWidth: 3))
+                .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("캡슐 \(cluster.ids.count)개")
+    }
+
+    /// 흩어져 있으면 확대해서 나누고, 거의 같은 자리면 목록에서 고른다.
+    private func open(_ cluster: NoteCluster) {
+        guard cluster.spreadMeters > 30 else {
+            pickingCluster = cluster
+            return
+        }
+        let meters = max(cluster.spreadMeters * 4, 100)
+        withAnimation {
+            cameraPosition = .region(MKCoordinateRegion(
+                center: coordinate(cluster.center),
+                latitudinalMeters: meters,
+                longitudinalMeters: meters
+            ))
+        }
+    }
+
+    private func pickerTitle(for note: Note) -> String {
+        let place = note.placeName.isEmpty ? "알 수 없는 장소" : note.placeName
+        return "\(place) · \(note.createdAt.formatted(date: .numeric, time: .omitted))"
     }
 
     private var userDot: some View {
@@ -92,7 +169,7 @@ struct NoteMapView: View {
         }
     }
 
-    // MARK: 근처 켑슐 배너
+    // MARK: 근처 캡슐 배너
 
     private func nearbyBanner(for note: Note) -> some View {
         Button {
