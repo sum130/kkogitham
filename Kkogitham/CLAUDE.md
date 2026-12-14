@@ -1,11 +1,14 @@
 # Kkogitham (꼬깃함)
 
-위치 기반 비밀 쪽지 앱. 쪽지를 묻은 장소에, 열람 가능일 이후 직접 도착해야 열린다.
+위치 기반 타임캡슐 앱. 캡슐을 남긴 장소에, 열람 가능일 이후 직접 도착해야 열린다.
 iOS 17+ / SwiftUI / SwiftData / 단일 앱 타깃 `Kkogitham`, 테스트 타깃 `KkogithamTests`. 자체 서버 없음.
 
 ## 현재 상태 (바뀌면 이 섹션을 갱신)
 
-- 개인 모드(쪽지 작성, [열어보기] 판정, 보관함)를 만드는 중.
+- 개인 모드를 만드는 중.
+  - 완료: 캡슐 작성, [열어보기] 판정, 지도(핀, 하단 카드, 개수 묶음, 넘겨 고르기). 이미 연 캡슐은 지도에서 숨긴다.
+  - 남음: 근처 알림(지오펜스) 연결, 보관함 화면.
+- **용어는 '캡슐'이 기준이다.** 화면 문구와 알림에는 '캡슐'을 쓴다. 작성 화면과 보관함에 남은 '쪽지'는 아직 바꾸지 않았다. 코드 식별자는 `Note`를 그대로 쓰고, 이 문서의 '쪽지'는 캡슐과 같은 뜻이다.
 - CloudKit, 공유, 유니버설 링크는 Apple Developer Program 유료 가입 후에 진행한다. 지금은 무료 Apple ID로 서명한다.
 - 그래서 **iCloud, Associated Domains, Push/Remote notifications capability를 추가하지 않는다.**
 - ModelContainer는 `KkogithamModelContainer.create(isCloudKitEnabled: false)`를 쓴다. CloudKit을 켤 때 이 플래그만 바꾼다.
@@ -65,7 +68,7 @@ Kkogitham/
 
 ## 도메인 규칙
 
-- **지오펜스는 "근처에 쪽지가 있어요" 알림을 주는 보조 수단이다.** 해금 판정은 항상 앱 안에서 `LocationProviding.requestFreshSample()` → `UnlockEvaluator`로 한다.
+- **지오펜스는 "근처에 캡슐이 있어요" 알림을 주는 보조 수단이다.** 해금 판정은 항상 앱 안에서 `LocationProviding.requestFreshSample()` → `UnlockEvaluator`로 한다.
 - 수치(알림 반경 150m, 해금 반경 50m, 정확도 30m, 샘플 유효 30초, 지오펜스 최대 18개)는 **임시값이고 `GeofencePolicy`에만 둔다.** 다른 곳에 숫자를 하드코딩하지 않는다. 실측이 쌓이면 이 파일만 고친다.
 - 오래된 위치 샘플로 판정하지 않는다. (실측에서 백그라운드 샘플이 수백 m 어긋난 적이 있다)
 - `unlockDate`는 "열람 가능 시작일"이며 만료가 없다. 저장할 때 로컬 00:00으로 정규화한다. 개인 쪽지는 내일부터 선택 가능하고, DEBUG 빌드에서만 오늘부터 허용하는 스위치가 있다.
