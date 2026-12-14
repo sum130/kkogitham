@@ -23,14 +23,20 @@
           "target": "Kkogitham",
           "exclusions": [
             "Info.plist",
+            "KkogithamTests/DropComposeViewModelTests.swift",
             "KkogithamTests/GeofenceSelectorTests.swift",
+            "KkogithamTests/NoteDraftValidatorTests.swift",
+            "KkogithamTests/PhotoProcessorTests.swift",
             "KkogithamTests/UnlockEvaluatorTests.swift",
             "KkogithamTests/UnlockViewModelTests.swift",
           ],
         }, {
           "target": "KkogithamTests",
           "inclusions": [
+            "KkogithamTests/DropComposeViewModelTests.swift",
             "KkogithamTests/GeofenceSelectorTests.swift",
+            "KkogithamTests/NoteDraftValidatorTests.swift",
+            "KkogithamTests/PhotoProcessorTests.swift",
             "KkogithamTests/UnlockEvaluatorTests.swift",
             "KkogithamTests/UnlockViewModelTests.swift",
           ],
