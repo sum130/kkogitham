@@ -1,0 +1,144 @@
+//
+//  NoteMapViewModelTests.swift
+//  Kkogitham
+//
+
+import XCTest
+@testable import Kkogitham
+
+@MainActor
+private final class MapFakeLocation: LocationProviding {
+    var permission: LocationPermission
+    var lastSample: LocationSample?
+    private let freshSample: LocationSample?
+    private(set) var freshRequestCount = 0
+
+    init(permission: LocationPermission = .granted, freshSample: LocationSample? = nil) {
+        self.permission = permission
+        self.freshSample = freshSample
+    }
+
+    func requestWhenInUse() {}
+
+    func requestFreshSample() async -> LocationSample? {
+        freshRequestCount += 1
+        return freshSample
+    }
+}
+
+@MainActor
+final class NoteMapViewModelTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        return calendar
+    }
+
+    private func sample(latitude: Double = 37.5, age: TimeInterval = 0) -> LocationSample {
+        LocationSample(
+            latitude: latitude,
+            longitude: 127.0,
+            horizontalAccuracy: 10,
+            timestamp: now.addingTimeInterval(-age)
+        )
+    }
+
+    private func note(daysFromNow: Int = -1, isUnlocked: Bool = false) -> Note {
+        let today = calendar.startOfDay(for: now)
+        return Note(
+            placeName: "테스트 장소",
+            content: "안녕",
+            latitude: 37.5,
+            longitude: 127.0,
+            unlockDate: calendar.date(byAdding: .day, value: daysFromNow, to: today)!,
+            isUnlocked: isUnlocked
+        )
+    }
+
+    private func makeVM(_ location: MapFakeLocation) -> NoteMapViewModel {
+        NoteMapViewModel(
+            location: location,
+            calendar: calendar,
+            now: { [now] in now },
+            permissionPromptTimeout: 0
+        )
+    }
+
+    func test_beforeRefresh_needsLocationCheck() {
+        let vm = makeVM(MapFakeLocation())
+
+        XCTAssertEqual(vm.state(for: note()), .needsLocationCheck)
+        XCTAssertNil(vm.distanceMeters(to: note()))
+    }
+
+    func test_nearAfterReleaseDate_isAccessible() async {
+        let vm = makeVM(MapFakeLocation(freshSample: sample()))
+
+        await vm.refreshLocation()
+
+        XCTAssertEqual(vm.state(for: note()), .unlocked)
+    }
+
+    func test_farFromNote_outOfRangeWithDistance() async {
+        let vm = makeVM(MapFakeLocation(freshSample: sample(latitude: 37.51)))
+
+        await vm.refreshLocation()
+
+        guard case .outOfRange = vm.state(for: note()) else {
+            return XCTFail("반경 밖이어야 함")
+        }
+        XCTAssertEqual(vm.distanceMeters(to: note()) ?? 0, 1112, accuracy: 5)
+    }
+
+    func test_beforeReleaseDate_isSealedEvenWhenNear() async {
+        let vm = makeVM(MapFakeLocation(freshSample: sample()))
+
+        await vm.refreshLocation()
+
+        XCTAssertEqual(vm.state(for: note(daysFromNow: 30)).phase, .sealed)
+        XCTAssertEqual(vm.daysUntilRelease(for: note(daysFromNow: 30)), 30)
+    }
+
+    func test_releaseDatePassed_daysUntilReleaseIsZero() {
+        let vm = makeVM(MapFakeLocation())
+
+        XCTAssertEqual(vm.daysUntilRelease(for: note(daysFromNow: -3)), 0)
+    }
+
+    func test_alreadyUnlockedAndFar_isAccessible() async {
+        let vm = makeVM(MapFakeLocation(freshSample: sample(latitude: 37.51)))
+
+        await vm.refreshLocation()
+
+        XCTAssertEqual(vm.state(for: note(isUnlocked: true)), .unlocked)
+    }
+
+    func test_staleSample_needsLocationCheck() async {
+        let vm = makeVM(MapFakeLocation(freshSample: sample(age: 120)))
+
+        await vm.refreshLocation()
+
+        XCTAssertEqual(vm.state(for: note()), .needsLocationCheck)
+    }
+
+    func test_permissionDenied_doesNotRequestLocation() async {
+        let location = MapFakeLocation(permission: .denied, freshSample: sample())
+        let vm = makeVM(location)
+
+        await vm.refreshLocation()
+
+        XCTAssertEqual(vm.locationStatus, .permissionDenied)
+        XCTAssertEqual(location.freshRequestCount, 0)
+        XCTAssertEqual(vm.state(for: note()), .permissionDenied)
+    }
+
+    func test_noSample_failed() async {
+        let vm = makeVM(MapFakeLocation(freshSample: nil))
+
+        await vm.refreshLocation()
+
+        XCTAssertEqual(vm.locationStatus, .failed)
+    }
+}
