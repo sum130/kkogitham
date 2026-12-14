@@ -13,7 +13,7 @@ struct ContentView: View {
     @Query(sort: \Note.createdAt, order: .reverse) private var notes: [Note]
 
     @State private var selectedTab: AppTab = .map
-    @State private var isDropSheetPresented = false
+    @State private var isComposePresented = false
     @State private var unlockedNoteToPresent: Note?
     
     enum AppTab {
@@ -47,7 +47,7 @@ struct ContentView: View {
                     .frame(maxHeight: .infinity)
                     
                     Button {
-                        isDropSheetPresented = true
+                        isComposePresented = true
                     } label: {
                         Label("지금 여기에 쪽지 묻기", systemImage: "plus")
                             .font(.headline)
@@ -60,6 +60,9 @@ struct ContentView: View {
                 }
                 .navigationTitle("꼬깃함")
                 .navigationBarTitleDisplayMode(.inline)
+            }
+            .fullScreenCover(isPresented: $isComposePresented) {
+                DropComposeView(repository: repository, location: LocationService.shared)
             }
             .tabItem {
                 Label("지도", systemImage: "map")
@@ -120,20 +123,6 @@ struct ContentView: View {
                 .tag(AppTab.debug)
             #endif
         }
-        .sheet(isPresented: $isDropSheetPresented) {
-            NoteDropTestSheet { placeName, content, unlockDate in
-                let here = LocationService.shared.lastSample?.coordinate
-                let newNote = Note(
-                    placeName: placeName,
-                    content: content,
-                    latitude: here?.latitude ?? 37.5838,
-                    longitude: here?.longitude ?? 127.0588,
-                    unlockDate: unlockDate
-                )
-                try? repository.save(newNote)
-            }
-            .presentationDetents([.medium, .large])
-        }
         .fullScreenCover(item: $unlockedNoteToPresent) { note in
             NoteDetailView(note: note, repository: repository, location: LocationService.shared)
         }
@@ -142,44 +131,6 @@ struct ContentView: View {
     private func deleteNotes(at offsets: IndexSet) {
         for index in offsets {
             try? repository.delete(notes[index])
-        }
-    }
-}
-
-private struct NoteDropTestSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var placeName = ""
-    @State private var content = ""
-    @State private var unlockDate = Date()
-    
-    let onSave: (String, String, Date) -> Void
-    
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("장소 및 날짜") {
-                    TextField("장소 이름 (예: 홍대입구)", text: $placeName)
-                    DatePicker("해금 목표 시각", selection: $unlockDate)
-                }
-                Section("쪽지 내용") {
-                    TextField("남길 비밀 쪽지를 적어주세요", text: $content, axis: .vertical)
-                        .lineLimit(3...6)
-                }
-            }
-            .navigationTitle("쪽지 묻기")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("취소") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("저장") {
-                        onSave(placeName, content, unlockDate)
-                        dismiss()
-                    }
-                    .disabled(content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
         }
     }
 }
