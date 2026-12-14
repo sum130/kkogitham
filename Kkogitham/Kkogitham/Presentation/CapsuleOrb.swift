@@ -13,16 +13,18 @@ extension Color {
 struct CapsuleOrb: View {
     let isLocked: Bool
     var size: CGFloat = 36
+    /// 지정하지 않으면 잠김 여부에 따라 정한다
+    var tint: Color? = nil
 
-    private var tint: Color {
-        isLocked ? Color(.systemGray4) : Color(red: 0.72, green: 0.56, blue: 0.86)
+    private var color: Color {
+        tint ?? (isLocked ? Color(.systemGray4) : Color(red: 0.72, green: 0.56, blue: 0.86))
     }
 
     var body: some View {
         Circle()
             .fill(
                 RadialGradient(
-                    colors: [tint.opacity(0.45), tint],
+                    colors: [color.opacity(0.45), color],
                     center: UnitPoint(x: 0.35, y: 0.3),
                     startRadius: 0,
                     endRadius: size * 0.75

@@ -68,6 +68,11 @@ final class NoteMapViewModel {
         notes.filter { !$0.isUnlocked }
     }
 
+    /// 열람일이 이른 순. 이미 열 수 있는 캡슐이 앞에 온다.
+    func pickerOrder(_ notes: [Note]) -> [Note] {
+        mapNotes(from: notes).sorted { ($0.unlockDate, $0.createdAt) < ($1.unlockDate, $1.createdAt) }
+    }
+
     /// 열람 가능일이 됐는지 (위치와 무관)
     func isReleased(_ note: Note) -> Bool {
         now() >= note.unlockDate
@@ -103,10 +108,10 @@ final class NoteMapViewModel {
         )
     }
 
-    /// 열람 가능일까지 남은 날짜 수 (D-day). 오늘이거나 지났으면 0
+    /// 열람 가능일까지 남은 날짜 수 (D-day). 오늘이면 0, 지났으면 음수
     func daysUntilRelease(for note: Note) -> Int {
         let today = calendar.startOfDay(for: now())
         let releaseDay = calendar.startOfDay(for: note.unlockDate)
-        return max(0, calendar.dateComponents([.day], from: today, to: releaseDay).day ?? 0)
+        return calendar.dateComponents([.day], from: today, to: releaseDay).day ?? 0
     }
 }

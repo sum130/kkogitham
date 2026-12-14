@@ -17,6 +17,8 @@ struct NoteMapView: View {
     /// 이 거리 안의 핀은 하나로 묶는다. 지도를 확대·축소할 때마다 다시 정한다.
     @State private var clusterRadiusMeters: Double = 30
     @State private var pickingCluster: NoteCluster?
+    /// 고르기 화면이 닫힌 뒤에 열 캡슐
+    @State private var noteToOpenAfterPicker: Note?
     @Environment(\.openURL) private var openURL
 
     init(notes: [Note], location: any LocationProviding, onOpen: @escaping (Note) -> Void) {
@@ -48,16 +50,6 @@ struct NoteMapView: View {
             // 화면 세로의 약 6%(핀 하나 크기)를 미터로 바꾼 값. 위도 1도는 약 111km
             clusterRadiusMeters = max(10, context.region.span.latitudeDelta * 111_000 * 0.06)
         }
-        .confirmationDialog(
-            "어떤 캡슐을 열어볼까요?",
-            isPresented: Binding(get: { pickingCluster != nil }, set: { if !$0 { pickingCluster = nil } }),
-            titleVisibility: .visible,
-            presenting: pickingCluster
-        ) { cluster in
-            ForEach(notes.filter { cluster.ids.contains($0.id) }) { note in
-                Button(pickerTitle(for: note)) { selectedNoteID = note.id }
-            }
-        }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControls {
             MapUserLocationButton()
@@ -71,6 +63,20 @@ struct NoteMapView: View {
             TimelineView(.periodic(from: .now, by: 5)) { _ in cardArea }
         }
         .task { await viewModel.refreshLocation() }
+        .fullScreenCover(item: $pickingCluster, onDismiss: openPickedNote) { cluster in
+            CapsulePickerView(
+                notes: viewModel.pickerOrder(notes.filter { cluster.ids.contains($0.id) }),
+                viewModel: viewModel,
+                onOpen: { noteToOpenAfterPicker = $0 }
+            )
+        }
+    }
+
+    // 화면 두 개를 동시에 띄울 수 없어서, 고르기 화면이 닫힌 다음에 연다
+    private func openPickedNote() {
+        guard let note = noteToOpenAfterPicker else { return }
+        noteToOpenAfterPicker = nil
+        onOpen(note)
     }
 
     // MARK: 핀
@@ -126,11 +132,6 @@ struct NoteMapView: View {
                 longitudinalMeters: meters
             ))
         }
-    }
-
-    private func pickerTitle(for note: Note) -> String {
-        let place = note.placeName.isEmpty ? "알 수 없는 장소" : note.placeName
-        return "\(place) · \(note.createdAt.formatted(date: .numeric, time: .omitted))"
     }
 
     private var userDot: some View {

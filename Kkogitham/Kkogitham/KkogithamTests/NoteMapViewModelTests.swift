@@ -101,10 +101,11 @@ final class NoteMapViewModelTests: XCTestCase {
         XCTAssertEqual(vm.daysUntilRelease(for: note(daysFromNow: 30)), 30)
     }
 
-    func test_releaseDatePassed_daysUntilReleaseIsZero() {
+    func test_releaseDatePassed_daysUntilReleaseIsNegative() {
         let vm = makeVM(MapFakeLocation())
 
-        XCTAssertEqual(vm.daysUntilRelease(for: note(daysFromNow: -3)), 0)
+        XCTAssertEqual(vm.daysUntilRelease(for: note(daysFromNow: -3)), -3)
+        XCTAssertEqual(vm.daysUntilRelease(for: note(daysFromNow: 0)), 0)
     }
 
     func test_alreadyUnlockedAndFar_isAccessible() async {
@@ -165,6 +166,17 @@ final class NoteMapViewModelTests: XCTestCase {
 
         XCTAssertTrue(vm.isReleased(note(daysFromNow: 0)))
         XCTAssertFalse(vm.isReleased(note(daysFromNow: 1)))
+    }
+
+    func test_pickerOrder_releasedFirstAndSkipsOpened() {
+        let vm = makeVM(MapFakeLocation())
+        let later = note(daysFromNow: 30)
+        let soon = note(daysFromNow: 2)
+        let released = note(daysFromNow: -3)
+
+        let result = vm.pickerOrder([later, note(isUnlocked: true), soon, released])
+
+        XCTAssertEqual(result.map(\.id), [released.id, soon.id, later.id])
     }
 
     func test_noSample_failed() async {
