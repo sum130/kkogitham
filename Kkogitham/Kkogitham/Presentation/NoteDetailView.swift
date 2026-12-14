@@ -10,6 +10,7 @@ import UIKit
 
 struct NoteDetailView: View {
     @State private var viewModel: UnlockViewModel
+    @State private var isShowingBack = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     
@@ -53,9 +54,21 @@ struct NoteDetailView: View {
             Label("열렸어요", systemImage: "lock.open.fill")
                 .font(.headline)
                 .foregroundStyle(.green)
-            Text(note.content)
-                .font(.body)
-            Divider()
+
+            FlippableCard(angle: isShowingBack ? 180 : 0) {
+                frontFace
+            } back: {
+                backFace
+            }
+            .aspectRatio(1 / 1.3, contentMode: .fit)
+            .onTapGesture { flip() }
+
+            Button(action: flip) {
+                Label(isShowingBack ? "앞면 보기" : "뒷면 보기", systemImage: "arrow.left.arrow.right")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+
             Label("묻은 날  \(note.createdAt.formatted(date: .long, time: .omitted))", systemImage: "calendar")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -65,12 +78,51 @@ struct NoteDetailView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
-    
+
+    private func flip() {
+        withAnimation(.easeInOut(duration: 0.55)) { isShowingBack.toggle() }
+    }
+
+    @ViewBuilder
+    private var frontFace: some View {
+        Group {
+            if let photoData = note.photoData {
+                NotePhotoView(data: photoData, fill: true)
+            } else {
+                ZStack {
+                    Color(.secondarySystemGroupedBackground)
+                    Label("사진 없는 쪽지예요", systemImage: "photo")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+    }
+
+    private var backFace: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ScrollView {
+                Text(note.content)
+                    .font(.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !note.senderName.isEmpty {
+                Divider()
+                Text("From. \(note.senderName)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+    }
+
     //MARK: 잠긴 상태
     
     private struct Card {
