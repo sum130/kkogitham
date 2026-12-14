@@ -32,7 +32,9 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             // 메인 지도 탭 (Features/Map/MapView)
             NavigationStack {
-                NoteMapView(notes: notes, location: LocationService.shared)
+                NoteMapView(notes: notes, location: LocationService.shared) { note in
+                    unlockedNoteToPresent = note
+                }
                     .safeAreaInset(edge: .bottom) {
                         Button {
                             isComposePresented = true

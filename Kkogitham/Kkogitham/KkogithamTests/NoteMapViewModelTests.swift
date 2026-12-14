@@ -45,12 +45,12 @@ final class NoteMapViewModelTests: XCTestCase {
         )
     }
 
-    private func note(daysFromNow: Int = -1, isUnlocked: Bool = false) -> Note {
+    private func note(daysFromNow: Int = -1, isUnlocked: Bool = false, latitude: Double = 37.5) -> Note {
         let today = calendar.startOfDay(for: now)
         return Note(
             placeName: "테스트 장소",
             content: "안녕",
-            latitude: 37.5,
+            latitude: latitude,
             longitude: 127.0,
             unlockDate: calendar.date(byAdding: .day, value: daysFromNow, to: today)!,
             isUnlocked: isUnlocked
@@ -132,6 +132,39 @@ final class NoteMapViewModelTests: XCTestCase {
         XCTAssertEqual(vm.locationStatus, .permissionDenied)
         XCTAssertEqual(location.freshRequestCount, 0)
         XCTAssertEqual(vm.state(for: note()), .permissionDenied)
+    }
+
+    func test_nearbyOpenableNote_picksNearest() async {
+        let vm = makeVM(MapFakeLocation(freshSample: sample()))
+        await vm.refreshLocation()
+        let farther = note(latitude: 37.5003)
+        let nearest = note(latitude: 37.5001)
+
+        XCTAssertIdentical(vm.nearbyOpenableNote(in: [farther, nearest]), nearest)
+    }
+
+    func test_nearbyOpenableNote_skipsOpenedSealedAndFar() async {
+        let vm = makeVM(MapFakeLocation(freshSample: sample()))
+        await vm.refreshLocation()
+        let notes = [note(isUnlocked: true), note(daysFromNow: 3), note(latitude: 37.51)]
+
+        XCTAssertNil(vm.nearbyOpenableNote(in: notes))
+    }
+
+    func test_mapNotes_excludesOpened() {
+        let vm = makeVM(MapFakeLocation())
+        let sealed = note()
+
+        let result = vm.mapNotes(from: [note(isUnlocked: true), sealed])
+
+        XCTAssertEqual(result.map(\.id), [sealed.id])
+    }
+
+    func test_isReleased_dependsOnUnlockDate() {
+        let vm = makeVM(MapFakeLocation())
+
+        XCTAssertTrue(vm.isReleased(note(daysFromNow: 0)))
+        XCTAssertFalse(vm.isReleased(note(daysFromNow: 1)))
     }
 
     func test_noSample_failed() async {

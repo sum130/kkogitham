@@ -11,13 +11,11 @@ extension Color {
 
 /// 캡슐 구슬
 struct CapsuleOrb: View {
-    let isUnlocked: Bool
+    let isLocked: Bool
     var size: CGFloat = 36
 
     private var tint: Color {
-        isUnlocked
-            ? Color(red: 0.95, green: 0.62, blue: 0.66)
-            : Color(red: 0.72, green: 0.56, blue: 0.86)
+        isLocked ? Color(.systemGray4) : Color(red: 0.72, green: 0.56, blue: 0.86)
     }
 
     var body: some View {
@@ -37,10 +35,10 @@ struct CapsuleOrb: View {
                     .offset(x: size * 0.22, y: size * 0.18)
             }
             .overlay {
-                if !isUnlocked {
+                if isLocked {
                     Image(systemName: "lock.fill")
                         .font(.system(size: size * 0.34, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color(.darkGray))
                 }
             }
             .overlay(Circle().stroke(.white, lineWidth: 3))

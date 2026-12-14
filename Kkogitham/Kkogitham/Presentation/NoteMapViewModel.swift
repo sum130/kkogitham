@@ -61,6 +61,18 @@ final class NoteMapViewModel {
         }
     }
 
+    // MARK: 지도에 보여줄 값
+
+    /// 이미 연 쪽지는 보관함에서만 본다.
+    func mapNotes(from notes: [Note]) -> [Note] {
+        notes.filter { !$0.isUnlocked }
+    }
+
+    /// 열람 가능일이 됐는지 (위치와 무관)
+    func isReleased(_ note: Note) -> Bool {
+        now() >= note.unlockDate
+    }
+
     // MARK: 카드에 보여줄 값
 
     /// 열린 쪽지 화면과 같은 UnlockEvaluator로 판정한다.
@@ -73,6 +85,13 @@ final class NoteMapViewModel {
             sample: currentSample,
             permission: location.permission
         ))
+    }
+
+    /// 아직 안 열었고 지금 열 수 있는 쪽지 중 가장 가까운 것
+    func nearbyOpenableNote(in notes: [Note]) -> Note? {
+        mapNotes(from: notes)
+            .filter { state(for: $0).isAccessible }
+            .min { (distanceMeters(to: $0) ?? .infinity) < (distanceMeters(to: $1) ?? .infinity) }
     }
 
     /// 마지막으로 잰 위치에서 쪽지까지의 거리. 아직 못 쟀으면 nil
