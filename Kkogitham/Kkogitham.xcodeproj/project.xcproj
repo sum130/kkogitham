@@ -25,6 +25,7 @@
             "Info.plist",
             "KkogithamTests/DropComposeViewModelTests.swift",
             "KkogithamTests/GeofenceSelectorTests.swift",
+            "KkogithamTests/NearbyAlertPlannerTests.swift",
             "KkogithamTests/NoteDraftValidatorTests.swift",
             "KkogithamTests/NoteMapViewModelTests.swift",
             "KkogithamTests/PhotoProcessorTests.swift",
@@ -36,6 +37,7 @@
           "inclusions": [
             "KkogithamTests/DropComposeViewModelTests.swift",
             "KkogithamTests/GeofenceSelectorTests.swift",
+            "KkogithamTests/NearbyAlertPlannerTests.swift",
             "KkogithamTests/NoteDraftValidatorTests.swift",
             "KkogithamTests/NoteMapViewModelTests.swift",
             "KkogithamTests/PhotoProcessorTests.swift",
