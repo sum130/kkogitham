@@ -27,3 +27,5 @@ Secrets.xcconfig
 
 # 실측 로그 (Debug 화면에서 내보낸 파일)
 *.geolog
+
+.claude/settings.local.json
