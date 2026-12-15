@@ -20,6 +20,8 @@ struct GeofenceTarget: Equatable, Sendable, Identifiable {
     let radiusMeters: Double
     
     var coordinate: Coordinate { Coordinate(latitude: latitude, longitude: longitude) }
+    /// 실측 화면에서 직접 등록한 영역
+    var isTest: Bool { id.hasPrefix("test-") }
 }
 
 struct LocationSample: Equatable, Sendable {

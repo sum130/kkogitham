@@ -26,6 +26,13 @@ struct KkogithamApp: App {
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
+
+        // 앱이 꺼진 상태에서 진입 이벤트로 깨어날 수 있어서, 시작할 때 바로 연결한다
+        let nearbyAlert = NearbyAlertUseCase(
+            repository: SwiftDataNoteRepository(modelContext: sharedModelContainer.mainContext),
+            notifier: LocalNearbyAlertNotifier()
+        )
+        LocationService.shared.onPlaceEntered = { nearbyAlert.handleEntry(at: $0) }
     }
     
     var body: some Scene {

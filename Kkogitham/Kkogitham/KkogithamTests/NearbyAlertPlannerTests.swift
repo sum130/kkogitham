@@ -116,3 +116,66 @@ final class NearbyAlertPlannerTests: XCTestCase {
         XCTAssertTrue(notify([notified, newlyReleased], last: [notified.id: date(10, 9)], now: date(10, 12)).isEmpty)
     }
 }
+
+@MainActor
+private final class AlertFakeRepository: NoteRepository {
+    var notes: [Note] = []
+
+    func fetchAllNotes() throws -> [Note] { notes }
+    func fetchNote(by id: UUID) throws -> Note? { nil }
+    func save(_ note: Note) throws {}
+    func markAsUnlocked(id: UUID, at date: Date) throws {}
+    func delete(_ note: Note) throws {}
+}
+
+@MainActor
+private final class AlertFakeNotifier: NearbyAlertNotifying {
+    private(set) var count = 0
+    func notifyNearbyCapsule() { count += 1 }
+}
+
+@MainActor
+final class NearbyAlertUseCaseTests: XCTestCase {
+    private let center = Coordinate(latitude: 37.5, longitude: 127.0)
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func note(releasedSecondsAgo: TimeInterval) -> Note {
+        Note(
+            placeName: "테스트 장소",
+            content: "안녕",
+            latitude: 37.5,
+            longitude: 127.0,
+            unlockDate: now.addingTimeInterval(-releasedSecondsAgo)
+        )
+    }
+
+    private func makeUseCase(notes: [Note], notifier: AlertFakeNotifier) -> NearbyAlertUseCase {
+        let repository = AlertFakeRepository()
+        repository.notes = notes
+        return NearbyAlertUseCase(
+            repository: repository,
+            notifier: notifier,
+            defaults: UserDefaults(suiteName: "NearbyAlertUseCaseTests-\(UUID().uuidString)")!,
+            now: { [now] in now }
+        )
+    }
+
+    func test_entryTwiceSameDay_notifiesOnce() {
+        let notifier = AlertFakeNotifier()
+        let useCase = makeUseCase(notes: [note(releasedSecondsAgo: 60)], notifier: notifier)
+
+        useCase.handleEntry(at: center)
+        useCase.handleEntry(at: center)
+
+        XCTAssertEqual(notifier.count, 1)
+    }
+
+    func test_entryBeforeReleaseDate_doesNotNotify() {
+        let notifier = AlertFakeNotifier()
+        let useCase = makeUseCase(notes: [note(releasedSecondsAgo: -86_400)], notifier: notifier)
+
+        useCase.handleEntry(at: center)
+
+        XCTAssertEqual(notifier.count, 0)
+    }
+}
