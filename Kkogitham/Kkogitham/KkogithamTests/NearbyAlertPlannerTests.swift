@@ -302,3 +302,106 @@ final class NearbyAlertSyncUseCaseTests: XCTestCase {
         XCTAssertEqual(registrar.registered.count, 2)
     }
 }
+
+@MainActor
+private final class FakePermissions: NearbyAlertPermissionProviding {
+    var isAlwaysLocationGranted = false
+    var canRequestAlwaysLocation = true
+    var notification: NotificationPermission = .notDetermined
+    var notificationAnswer = true
+    private(set) var notificationRequests = 0
+    private(set) var alwaysRequests = 0
+
+    func notificationPermission() async -> NotificationPermission { notification }
+    func requestNotification() async -> Bool {
+        notificationRequests += 1
+        notification = notificationAnswer ? .granted : .denied
+        return notificationAnswer
+    }
+    func requestAlwaysLocation() { alwaysRequests += 1 }
+}
+
+@MainActor
+final class NearbyAlertPermissionViewModelTests: XCTestCase {
+    private func makeViewModel(_ permissions: FakePermissions) -> NearbyAlertPermissionViewModel {
+        NearbyAlertPermissionViewModel(
+            permissions: permissions,
+            defaults: UserDefaults(suiteName: "PermissionVMTests-\(UUID().uuidString)")!
+        )
+    }
+
+    func test_shouldPresent_firstTimeWithPermissionsOff_isTrue() async {
+        let viewModel = makeViewModel(FakePermissions())
+
+        let result = await viewModel.shouldPresent()
+
+        XCTAssertTrue(result)
+    }
+
+    func test_shouldPresent_allPermissionsOn_isFalse() async {
+        let permissions = FakePermissions()
+        permissions.isAlwaysLocationGranted = true
+        permissions.notification = .granted
+
+        let result = await makeViewModel(permissions).shouldPresent()
+
+        XCTAssertFalse(result)
+    }
+
+    func test_shouldPresent_afterSkip_isFalse() async {
+        let viewModel = makeViewModel(FakePermissions())
+
+        viewModel.skip()
+        let result = await viewModel.shouldPresent()
+
+        XCTAssertFalse(result)
+    }
+
+    func test_accept_requestsBothPermissionsOnce() async {
+        let permissions = FakePermissions()
+        let viewModel = makeViewModel(permissions)
+
+        await viewModel.accept()
+        let again = await viewModel.shouldPresent()
+
+        XCTAssertEqual(permissions.notificationRequests, 1)
+        XCTAssertEqual(permissions.alwaysRequests, 1)
+        XCTAssertFalse(again)
+        XCTAssertEqual(viewModel.phase, .result)
+    }
+
+    func test_accept_notificationAlreadyDenied_doesNotAskAgainAndNeedsSettings() async {
+        let permissions = FakePermissions()
+        permissions.notification = .denied
+        let viewModel = makeViewModel(permissions)
+
+        await viewModel.accept()
+
+        XCTAssertEqual(permissions.notificationRequests, 0)
+        XCTAssertTrue(viewModel.needsSettings)
+        XCTAssertFalse(viewModel.isNotificationOn)
+    }
+
+    func test_accept_locationAlreadyAlways_doesNotAskAgain() async {
+        let permissions = FakePermissions()
+        permissions.isAlwaysLocationGranted = true
+        let viewModel = makeViewModel(permissions)
+
+        await viewModel.accept()
+
+        XCTAssertEqual(permissions.alwaysRequests, 0)
+        XCTAssertTrue(viewModel.isLocationOn)
+    }
+
+    func test_accept_bothGranted_doesNotNeedSettings() async {
+        let permissions = FakePermissions()
+        permissions.canRequestAlwaysLocation = false
+        permissions.isAlwaysLocationGranted = true
+        let viewModel = makeViewModel(permissions)
+
+        await viewModel.accept()
+
+        XCTAssertFalse(viewModel.needsSettings)
+    }
+}
+

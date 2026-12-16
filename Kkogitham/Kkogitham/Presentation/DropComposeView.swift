@@ -22,7 +22,10 @@ struct DropComposeView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
-    init(repository: any NoteRepository, location: any LocationProviding) {
+    private let onSaved: () -> Void
+
+    init(repository: any NoteRepository, location: any LocationProviding, onSaved: @escaping () -> Void = {}) {
+        self.onSaved = onSaved
         _viewModel = State(initialValue: DropComposeViewModel(repository: repository, location: location))
     }
 
@@ -67,7 +70,7 @@ struct DropComposeView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         focus = nil
-                        Task { if await viewModel.save() { dismiss() } }
+                        Task { if await viewModel.save() { onSaved(); dismiss() } }
                     } label: {
                         if viewModel.isSaving {
                             ProgressView()
