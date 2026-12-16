@@ -77,7 +77,7 @@
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "Kkogitham/Info.plist",
-        "INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription": "앱을 닫아둔 상태에서도 쪽지가 있는 장소에 가까워졌을 때 알려드리기 위해 위치를 사용해요. 이 권한을 거부해도 앱 안에서 쪽지를 열 수 있어요.",
+        "INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription": "앱을 닫아둔 상태에서도 캡슐이 있는 장소에 가까워졌을 때 알려드리기 위해 위치를 사용해요. 이 권한을 거부해도 앱 안에서 캡슐을 열 수 있어요.",
         "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "쪽지를 묻을 위치를 지정하고, 쪽지 근처에 있는지 확인하기 위해 위치를 사용해요.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
