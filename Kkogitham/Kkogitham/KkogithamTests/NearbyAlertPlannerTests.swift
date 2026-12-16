@@ -179,3 +179,126 @@ final class NearbyAlertUseCaseTests: XCTestCase {
         XCTAssertEqual(notifier.count, 0)
     }
 }
+
+@MainActor
+private final class SyncFakeLocation: LocationProviding {
+    var permission: LocationPermission = .granted
+    var lastSample: LocationSample?
+    var freshSample: LocationSample?
+    private(set) var freshRequestCount = 0
+
+    func requestWhenInUse() {}
+    func requestFreshSample() async -> LocationSample? {
+        freshRequestCount += 1
+        await Task.yield()   // 실제처럼 잠깐 기다리는 동안 다른 요청이 끼어들 수 있게 한다
+        lastSample = freshSample
+        return freshSample
+    }
+}
+
+@MainActor
+private final class SyncFakeRegistrar: GeofenceRegistering {
+    private(set) var registered: [[GeofenceTarget]] = []
+    func registerCapsuleRegions(_ targets: [GeofenceTarget]) { registered.append(targets) }
+}
+
+@MainActor
+final class NearbyAlertSyncUseCaseTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private let sample = LocationSample(latitude: 37.5, longitude: 127.0, horizontalAccuracy: 10, timestamp: Date())
+
+    private func note(isUnlocked: Bool = false) -> Note {
+        let note = Note(
+            placeName: "테스트 장소",
+            content: "안녕",
+            latitude: 37.5,
+            longitude: 127.0,
+            unlockDate: now.addingTimeInterval(-60)
+        )
+        note.isUnlocked = isUnlocked
+        return note
+    }
+
+    private func makeUseCase(
+        notes: [Note],
+        location: SyncFakeLocation,
+        registrar: SyncFakeRegistrar
+    ) -> NearbyAlertSyncUseCase {
+        let repository = AlertFakeRepository()
+        repository.notes = notes
+        return NearbyAlertSyncUseCase(
+            repository: repository,
+            location: location,
+            registrar: registrar,
+            now: { [now] in now }
+        )
+    }
+
+    func test_refresh_registersUnopenedCapsules() async {
+        let location = SyncFakeLocation()
+        location.lastSample = sample
+        let registrar = SyncFakeRegistrar()
+        let target = note()
+
+        await makeUseCase(notes: [target, note(isUnlocked: true)], location: location, registrar: registrar).refresh()
+
+        XCTAssertEqual(registrar.registered.last?.map(\.id), [target.id.uuidString])
+    }
+
+    func test_refresh_noCapsules_clearsRegions() async {
+        let location = SyncFakeLocation()
+        location.lastSample = sample
+        let registrar = SyncFakeRegistrar()
+
+        await makeUseCase(notes: [], location: location, registrar: registrar).refresh()
+
+        XCTAssertEqual(registrar.registered.count, 1)
+        XCTAssertEqual(registrar.registered.last?.isEmpty, true)
+    }
+
+    func test_refresh_noLocation_asksOnceThenSkips() async {
+        let location = SyncFakeLocation()
+        let registrar = SyncFakeRegistrar()
+
+        await makeUseCase(notes: [note()], location: location, registrar: registrar).refresh()
+
+        XCTAssertEqual(location.freshRequestCount, 1)
+        XCTAssertTrue(registrar.registered.isEmpty)
+    }
+
+    func test_refresh_noLastSampleButFreshArrives_registers() async {
+        let location = SyncFakeLocation()
+        location.freshSample = sample
+        let registrar = SyncFakeRegistrar()
+
+        await makeUseCase(notes: [note()], location: location, registrar: registrar).refresh()
+
+        XCTAssertEqual(registrar.registered.last?.count, 1)
+    }
+
+    func test_refresh_overlappingCalls_asksLocationOnce() async {
+        let location = SyncFakeLocation()
+        location.freshSample = sample
+        let registrar = SyncFakeRegistrar()
+        let useCase = makeUseCase(notes: [note()], location: location, registrar: registrar)
+
+        async let first: Void = useCase.refresh()
+        async let second: Void = useCase.refresh()
+        _ = await (first, second)
+
+        XCTAssertEqual(location.freshRequestCount, 1)
+        XCTAssertEqual(registrar.registered.last?.count, 1)
+    }
+
+    func test_refresh_afterFinished_runsAgain() async {
+        let location = SyncFakeLocation()
+        location.lastSample = sample
+        let registrar = SyncFakeRegistrar()
+        let useCase = makeUseCase(notes: [note()], location: location, registrar: registrar)
+
+        await useCase.refresh()
+        await useCase.refresh()
+
+        XCTAssertEqual(registrar.registered.count, 2)
+    }
+}

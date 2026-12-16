@@ -23,6 +23,8 @@ final class LocationService: NSObject, ObservableObject {
     var permission: LocationPermission { authorization.asPermission }
     /// 캡슐을 남긴 장소에 들어왔을 때 호출한다. 앱을 조립할 때 연결한다.
     var onPlaceEntered: ((Coordinate) -> Void)?
+    /// 영역 목록을 다시 만들어야 할 때(큰 이동, 권한 변경) 호출한다.
+    var onRefreshNeeded: (() -> Void)?
 
     let logFileURL: URL
     private let manager = CLLocationManager()
@@ -63,6 +65,7 @@ final class LocationService: NSObject, ObservableObject {
             ($0 as? CLCircularRegion).map(Self.target(from:))
         }
         loadLog()
+        startSignificantChangesIfPossible()
         log("앱 시작 (등록된 영역 \(monitored.count)개)")
     }
 
@@ -193,6 +196,21 @@ final class LocationService: NSObject, ObservableObject {
         log("동기화: 후보 \(targets.count)개 → 등록 \(desired.count)개 (추가 \(plan.start.count), 해제 \(plan.stop.count))")
     }
 
+    /// 캡슐 영역만 목록과 똑같이 맞춘다. 실측용 테스트 영역은 건드리지 않는다.
+    func registerCapsuleRegions(_ targets: [GeofenceTarget]) {
+        let plan = GeofenceSelector.plan(current: monitored.filter { !$0.isTest }, desired: targets)
+        plan.stop.forEach { stop(id: $0) }
+        plan.start.forEach { start($0) }
+        log("캡슐 영역 갱신: 목표 \(targets.count)개 (추가 \(plan.start.count), 해제 \(plan.stop.count))")
+    }
+
+    /// 큰 이동(수백 m~수 km) 때 앱을 깨워 영역 목록을 갱신하기 위함. 백그라운드 깨움은 "항상 허용"일 때만 된다.
+    private func startSignificantChangesIfPossible() {
+        guard authorization == .authorizedAlways,
+              CLLocationManager.significantLocationChangeMonitoringAvailable() else { return }
+        manager.startMonitoringSignificantLocationChanges()
+    }
+
     func stopAll() {
         monitored.map(\.id).forEach { stop(id: $0) }
         log("전체 해제")
@@ -310,6 +328,7 @@ final class LocationService: NSObject, ObservableObject {
 // MARK: - LocationProviding
 
 extension LocationService: LocationProviding {}
+extension LocationService: GeofenceRegistering {}
 
 // MARK: - CLLocationManagerDelegate (콜백은 값만 뽑아 MainActor로 넘긴다)
 
@@ -327,6 +346,8 @@ extension LocationService: CLLocationManagerDelegate {
                 accuracyText = "-"
             }
             self.log("권한: \(status.debugText), 위치 정확도: \(accuracyText)")
+            self.startSignificantChangesIfPossible()
+            self.onRefreshNeeded?()
             
             #if DEBUG
             self.startUpdates()
@@ -341,7 +362,10 @@ extension LocationService: CLLocationManagerDelegate {
         let acc = loc.horizontalAccuracy
         let ts = loc.timestamp
         Task { @MainActor in
+            // 연속 업데이트나 열어보기 요청이 없는데 들어온 위치는 큰 이동 알림이다
+            let isSignificantChange = !self.isUpdating && self.freshRequests.isEmpty
             self.ingest(LocationSample(latitude: lat, longitude: lon, horizontalAccuracy: acc, timestamp: ts))
+            if isSignificantChange { self.onRefreshNeeded?() }
         }
     }
 
