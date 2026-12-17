@@ -15,6 +15,8 @@ struct ContentView: View {
     @State private var selectedTab: AppTab = .map
     @State private var isComposePresented = false
     @State private var unlockedNoteToPresent: Note?
+    @State private var didSaveInCompose = false
+    @State private var permissionPrompt: NearbyAlertPermissionViewModel?
     
     enum AppTab {
         case map
@@ -51,8 +53,12 @@ struct ContentView: View {
                     }
                 .toolbar(.hidden, for: .navigationBar)
             }
-            .fullScreenCover(isPresented: $isComposePresented) {
-                DropComposeView(repository: repository, location: LocationService.shared)
+            .fullScreenCover(isPresented: $isComposePresented, onDismiss: presentPermissionPromptIfNeeded) {
+                DropComposeView(
+                    repository: repository,
+                    location: LocationService.shared,
+                    onSaved: { didSaveInCompose = true }
+                )
             }
             .tabItem {
                 Label("지도", systemImage: "map")
@@ -113,11 +119,24 @@ struct ContentView: View {
                 .tag(AppTab.debug)
             #endif
         }
+        .sheet(item: $permissionPrompt) { viewModel in
+            NearbyAlertPermissionSheet(viewModel: viewModel)
+        }
         .fullScreenCover(item: $unlockedNoteToPresent) { note in
             NoteDetailView(note: note, repository: repository, location: LocationService.shared)
         }
     }
     
+    /// 캡슐을 저장하고 작성 화면이 닫힌 뒤, 근처 알림 권한 안내를 (처음 한 번만) 보여 준다.
+    private func presentPermissionPromptIfNeeded() {
+        guard didSaveInCompose else { return }
+        didSaveInCompose = false
+        Task {
+            let viewModel = NearbyAlertPermissionViewModel(permissions: SystemNearbyAlertPermissions())
+            if await viewModel.shouldPresent() { permissionPrompt = viewModel }
+        }
+    }
+
     private func deleteNotes(at offsets: IndexSet) {
         for index in offsets {
             try? repository.delete(notes[index])
