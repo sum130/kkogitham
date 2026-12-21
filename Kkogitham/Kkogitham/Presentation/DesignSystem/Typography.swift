@@ -1,5 +1,5 @@
 //
-//  Font+.swift
+//  Typography.swift
 //  Kkogitham
 //
 //  Created by sumin Kong on 12/21/26.
