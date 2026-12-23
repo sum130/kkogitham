@@ -6,11 +6,18 @@
 import SwiftUI
 
 struct PrimaryButton: View {
+
+    enum Kind {
+        case primary, secondary
+    }
+
     private let title: String
+    private let kind: Kind
     private let action: () -> Void
 
-    init(_ title: String, action: @escaping () -> Void) {
+    init(_ title: String, kind: Kind = .primary, action: @escaping () -> Void) {
         self.title = title
+        self.kind = kind
         self.action = action
     }
 
@@ -18,7 +25,7 @@ struct PrimaryButton: View {
         Button(action: action) {
             Text(title)
         }
-        .buttonStyle(PrimaryButtonStyle())
+        .buttonStyle(PrimaryButtonStyle(kind: kind))
     }
 }
 
@@ -28,6 +35,8 @@ struct PrimaryButtonStyle: ButtonStyle {
         case normal, pressed, disabled
     }
 
+    let kind: PrimaryButton.Kind
+
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -35,11 +44,11 @@ struct PrimaryButtonStyle: ButtonStyle {
 
         configuration.label
             .typography(.button_m_16)
-            .foregroundStyle(state.foreground)
+            .foregroundStyle(foreground(for: state))
             .padding(.horizontal, Self.horizontalPadding)
             .frame(maxWidth: .infinity)
             .frame(height: Self.height)
-            .background(state.background, in: RoundedRectangle(cornerRadius: Radius.r8))
+            .background(background(for: state), in: RoundedRectangle(cornerRadius: Radius.r8))
             .contentShape(RoundedRectangle(cornerRadius: Radius.r8))
     }
 
@@ -50,23 +59,29 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     static let height: CGFloat = 52
     static let horizontalPadding: CGFloat = 10
-}
 
-// MARK: - 색
-private extension PrimaryButtonStyle.VisualState {
+    // MARK: 색 (종류 × 상태)
 
-    var background: Color {
-        switch self {
-        case .normal:   return Color.darken500
-        case .pressed:  return Color.darken300
-        case .disabled: return Color.darken100
+    private func background(for state: VisualState) -> Color {
+        switch (kind, state) {
+        case (.primary, .normal):    return Color.brandDarken500
+        case (.primary, .pressed):   return Color.brandDarken300
+        case (.primary, .disabled):  return Color.buttonBgDisabled
+
+        case (.secondary, .normal):   return Color.brandDarken100
+        case (.secondary, .pressed):  return Color.brandDarken200
+        case (.secondary, .disabled): return Color.buttonBgDisabled
         }
     }
 
-    var foreground: Color {
-        switch self {
-        case .normal, .pressed: return Color.lighten100
-        case .disabled:         return Color.grayBlack
+    private func foreground(for state: VisualState) -> Color {
+        switch (kind, state) {
+        case (.primary, .normal), (.primary, .pressed): return Color.brandLighten100
+        case (.primary, .disabled):                     return Color.textPrimary
+
+        case (.secondary, .normal):   return Color.brandDarken500
+        case (.secondary, .pressed):  return Color.brandDarken100
+        case (.secondary, .disabled): return Color.textPrimary
         }
     }
 }
