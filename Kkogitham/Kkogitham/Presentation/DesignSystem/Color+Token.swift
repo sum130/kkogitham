@@ -19,14 +19,7 @@ extension Color {
     static let brandLighten100 = Color("Lighten-100")
 
     // MARK: Button
-    static let buttonBgDisabled = Color("bg-disabled")
-    static let buttonBgNormal = Color("bg-normal")
     static let buttonBgPressed = Color("bg-pressed")
-
-    // MARK: Text
-    static let textInverse = Color("T_Inverse")
-    static let textPrimary = Color("T_Primary")
-    static let textSecondary = Color("T_Secondary")
 
     // MARK: Capsule
     static let capsuleColor1 = Color("Capsule1")

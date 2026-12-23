@@ -66,22 +66,22 @@ struct PrimaryButtonStyle: ButtonStyle {
         switch (kind, state) {
         case (.primary, .normal):    return Color.brandDarken500
         case (.primary, .pressed):   return Color.brandDarken300
-        case (.primary, .disabled):  return Color.buttonBgDisabled
+        case (.primary, .disabled):  return Color.brandSub
 
         case (.secondary, .normal):   return Color.brandDarken100
         case (.secondary, .pressed):  return Color.brandDarken200
-        case (.secondary, .disabled): return Color.buttonBgDisabled
+        case (.secondary, .disabled): return Color.brandSub
         }
     }
 
     private func foreground(for state: VisualState) -> Color {
         switch (kind, state) {
         case (.primary, .normal), (.primary, .pressed): return Color.brandLighten100
-        case (.primary, .disabled):                     return Color.textPrimary
+        case (.primary, .disabled):                     return Color.brandDarken500
 
         case (.secondary, .normal):   return Color.brandDarken500
         case (.secondary, .pressed):  return Color.brandDarken100
-        case (.secondary, .disabled): return Color.textPrimary
+        case (.secondary, .disabled): return Color.brandDarken500
         }
     }
 }
