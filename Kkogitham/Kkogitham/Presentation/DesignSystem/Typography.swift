@@ -35,20 +35,21 @@ extension UIFont {
         case head2_sb_20
         case sub1_m_18
         case body1_sb_16
-        case body2_sb_16
+        case body2_r_16
+        case button_m_16
         case body3_m_14
         case body4_r_14
+        case label_m_14
         case body5_sb_12
-        case button_m_16
         
         
         var weight: PretendardWeight {
             switch self {
-            case .sub1_m_18, .body3_m_14, .button_m_16:
+            case .sub1_m_18, .body3_m_14, .label_m_14, .button_m_16:
                 return .medium
-            case .body4_r_14:
+            case .body2_r_16, .body4_r_14:
                 return .regular
-            case .head1_sb_24, .head2_sb_20, .body1_sb_16, .body2_sb_16, .body5_sb_12:
+            case .head1_sb_24, .head2_sb_20, .body1_sb_16, .body5_sb_12:
                 return .semibold
             }
         }
@@ -58,10 +59,9 @@ extension UIFont {
             case .head1_sb_24:   return 24
             case .head2_sb_20:   return 20
             case .sub1_m_18:    return 18
-            case .body1_sb_16, .body2_sb_16:   return 16
-            case .body3_m_14, .body4_r_14:  return 14
+            case .body1_sb_16, .body2_r_16, .button_m_16:   return 16
+            case .body3_m_14, .body4_r_14, .label_m_14:  return 14
             case .body5_sb_12:  return 12
-            case .button_m_16:  return 16
             }
         }
         
@@ -88,12 +88,15 @@ extension UIFont {
     static var sub1_m_18: UIFont { Pretendard.sub1_m_18.font }
     
     static var body1_sb_16: UIFont { Pretendard.body1_sb_16.font }
-    static var body2_sb_16: UIFont { Pretendard.body2_sb_16.font }
+    static var body2_r_16: UIFont { Pretendard.body2_r_16.font }
+    static var button_m_16: UIFont { Pretendard.button_m_16.font }
+    
     static var body3_m_14: UIFont { Pretendard.body3_m_14.font }
     static var body4_r_14: UIFont { Pretendard.body4_r_14.font }
+    static var label_m_14: UIFont { Pretendard.label_m_14.font }
+    
     static var body5_sb_12: UIFont { Pretendard.body5_sb_12.font }
     
-    static var button_m_16: UIFont { Pretendard.button_m_16.font }
 }
 
 extension View {
