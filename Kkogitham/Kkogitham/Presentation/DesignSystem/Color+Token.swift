@@ -18,9 +18,6 @@ extension Color {
     static let brandPrimary = Color("Primary")
     static let brandLighten100 = Color("Lighten-100")
 
-    // MARK: Button
-    static let buttonBgPressed = Color("bg-pressed")
-
     // MARK: Capsule
     static let capsuleColor1 = Color("Capsule1")
     static let capsuleColor2 = Color("Capsule2")
