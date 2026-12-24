@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "위치.svg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

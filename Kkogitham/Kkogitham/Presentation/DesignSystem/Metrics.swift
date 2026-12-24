@@ -14,5 +14,4 @@ enum TouchPoint {
 
 enum Radius {
     static let r8: CGFloat = 8
-    static let full: CGFloat = 999
 }
