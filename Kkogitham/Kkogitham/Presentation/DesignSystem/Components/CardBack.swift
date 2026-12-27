@@ -26,7 +26,7 @@ struct CardBack: View {
     }
 
     /// 읽기용
-    init(date: Date, content: String, author: String = "", place: String) {
+    init(date: Date, content: String, author: String, place: String) {
         self.date = date
         self._content = .constant(content)
         self._author = .constant(author)
@@ -93,11 +93,11 @@ struct CardBack: View {
                             author = String(newValue.prefix(Self.authorLimit))
                         }
                     }
-                divider
-            } else if !author.isEmpty {
+            } else {
                 Text(author)
-                divider
             }
+
+            divider
 
             if isEditable {
                 TextField("장소", text: $place)
