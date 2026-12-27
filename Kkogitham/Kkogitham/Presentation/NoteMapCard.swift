@@ -34,7 +34,7 @@ struct NoteMapCard: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.capsulePurple)
+                .tint(Color.brandMain)
                 .disabled(!state.isAccessible)
                 .padding(.top, 4)
             }

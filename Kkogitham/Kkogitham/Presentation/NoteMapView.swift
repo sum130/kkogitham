@@ -55,7 +55,7 @@ struct NoteMapView: View {
             MapUserLocationButton()
             MapCompass()
         }
-        .tint(.capsulePurple)
+        .tint(Color.brandMain)
         .safeAreaInset(edge: .top) {
             TimelineView(.periodic(from: .now, by: 5)) { _ in statusArea }
         }
@@ -137,10 +137,10 @@ struct NoteMapView: View {
     private var userDot: some View {
         ZStack {
             Circle()
-                .fill(Color.capsulePurple.opacity(0.18))
+                .fill(Color.brandMain.opacity(0.18))
                 .frame(width: 48, height: 48)
             Circle()
-                .fill(Color.capsulePurple)
+                .fill(Color.brandMain)
                 .stroke(.white, lineWidth: 3)
                 .frame(width: 18, height: 18)
         }

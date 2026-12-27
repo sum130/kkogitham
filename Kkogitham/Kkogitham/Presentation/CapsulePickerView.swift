@@ -51,7 +51,7 @@ struct CapsulePickerView: View {
             if let note = selectedNote {
                 Text(dDayText(for: note))
                     .font(.title3.bold())
-                    .foregroundStyle(Color.capsulePurple)
+                    .foregroundStyle(Color.brandMain)
                 pageIndicator
                 Spacer(minLength: 0)
                 // 위치 샘플은 시간이 지나면 판정에 못 쓰므로 주기적으로 다시 그린다
@@ -117,7 +117,7 @@ struct CapsulePickerView: View {
                 ForEach(notes, id: \.id) { note in
                     let isSelected = note.id == selectedNote?.id
                     Capsule()
-                        .fill(isSelected ? Color.capsulePurple : Color(.systemGray3))
+                        .fill(isSelected ? Color.brandMain : Color(.systemGray3))
                         .frame(width: isSelected ? 20 : 8, height: 8)
                 }
             } else if let index = notes.firstIndex(where: { $0.id == selectedNote?.id }) {
@@ -161,7 +161,7 @@ struct CapsulePickerView: View {
                     .padding(.vertical, 8)
             }
             .buttonStyle(.borderedProminent)
-            .tint(.capsulePurple)
+            .tint(Color.brandMain)
             .disabled(!state.isAccessible)
 
             // 날짜는 됐는데 못 여는 경우는 이유가 위치라면 다시 잴 수 있게 한다
@@ -170,7 +170,7 @@ struct CapsulePickerView: View {
                     Task { await viewModel.refreshLocation() }
                 }
                 .font(.footnote)
-                .tint(.capsulePurple)
+                .tint(Color.brandMain)
             }
         }
         .padding(20)

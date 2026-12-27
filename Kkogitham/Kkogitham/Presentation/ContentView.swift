@@ -47,7 +47,7 @@ struct ContentView: View {
                                 .padding(.vertical, 14)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(.capsulePurple)
+                        .tint(Color.brandMain)
                         .padding(.horizontal, 20)
                         .padding(.vertical, 12)
                     }
