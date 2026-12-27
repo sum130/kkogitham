@@ -5,15 +5,10 @@
 
 import SwiftUI
 
-extension Color {
-    static let capsulePurple = Color(red: 0.44, green: 0.35, blue: 0.82)
-}
-
 /// 캡슐 구슬
 struct CapsuleOrb: View {
     let isLocked: Bool
     var size: CGFloat = 36
-    /// 지정하지 않으면 잠김 여부에 따라 정한다
     var tint: Color? = nil
 
     private var color: Color {

@@ -40,7 +40,7 @@ struct NearbyAlertPermissionSheet: View {
         VStack(spacing: 16) {
             Image(systemName: "bell.badge")
                 .font(.system(size: 44))
-                .foregroundStyle(Color.capsulePurple)
+                .foregroundStyle(Color.brandMain)
             Text("근처에 캡슐이 있으면 알려 드릴까요?")
                 .font(.title3.bold())
                 .multilineTextAlignment(.center)
@@ -59,7 +59,7 @@ struct NearbyAlertPermissionSheet: View {
                 Text("허용하고 계속").frame(maxWidth: .infinity).padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
-            .tint(.capsulePurple)
+            .tint(Color.brandMain)
             Button("나중에") {
                 viewModel.skip()
                 dismiss()
@@ -90,7 +90,7 @@ struct NearbyAlertPermissionSheet: View {
                     Text("설정 열기").frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.capsulePurple)
+                .tint(Color.brandMain)
             }
             Button("닫기") { dismiss() }
                 .foregroundStyle(.secondary)
