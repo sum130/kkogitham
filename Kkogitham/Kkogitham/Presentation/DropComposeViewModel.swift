@@ -50,6 +50,7 @@ final class DropComposeViewModel {
     init(
         repository: any NoteRepository,
         location: any LocationProviding,
+        initialPlaceName: String = "",
         validator: NoteDraftValidator = NoteDraftValidator(),
         now: @escaping () -> Date = { Date() },
         permissionPromptTimeout: TimeInterval = 30,
@@ -58,6 +59,7 @@ final class DropComposeViewModel {
     ) {
         self.repository = repository
         self.location = location
+        self.placeName = String(initialPlaceName.prefix(Self.maxPlaceNameLength))
         self.baseValidator = validator
         self.now = now
         self.permissionPromptTimeout = permissionPromptTimeout
