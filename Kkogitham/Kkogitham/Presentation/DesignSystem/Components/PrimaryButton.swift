@@ -66,7 +66,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         switch (kind, state) {
         case (.primary, .normal):    return Color.brandDarken500
         case (.primary, .pressed):   return Color.brandDarken300
-        case (.primary, .disabled):  return Color.brandSub
+        case (.primary, .disabled):  return Color.brandDarken100
 
         case (.secondary, .normal):   return Color.brandDarken100
         case (.secondary, .pressed):  return Color.brandDarken200
