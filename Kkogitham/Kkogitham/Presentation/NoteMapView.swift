@@ -5,41 +5,49 @@
 
 import SwiftUI
 import MapKit
-import UIKit
 
 struct NoteMapView: View {
     let notes: [Note]
     let onOpen: (Note) -> Void
+    let onRecord: (PlaceOption?) -> Void
 
     @State private var viewModel: NoteMapViewModel
     @State private var cameraPosition: MapCameraPosition = .userLocation(fallback: .automatic)
-    @State private var selectedNoteID: UUID?
-    /// 이 거리 안의 핀은 하나로 묶는다. 지도를 확대·축소할 때마다 다시 정한다.
+    @State private var selectedIDs: [UUID] = []
+    @State private var scrolledNoteID: UUID?
+    @State private var isPlaceCardsHidden = false
     @State private var clusterRadiusMeters: Double = 30
-    @State private var pickingCluster: NoteCluster?
-    /// 고르기 화면이 닫힌 뒤에 열 캡슐
-    @State private var noteToOpenAfterPicker: Note?
-    @Environment(\.openURL) private var openURL
 
-    init(notes: [Note], location: any LocationProviding, onOpen: @escaping (Note) -> Void) {
+    init(
+        notes: [Note],
+        location: any LocationProviding,
+        regionResolver: (any RegionNameResolving)? = nil,
+        placeSuggester: (any PlaceSuggesting)? = nil,
+        onRecord: @escaping (PlaceOption?) -> Void = { _ in },
+        onOpen: @escaping (Note) -> Void
+    ) {
         self.notes = notes
+        self.onRecord = onRecord
         self.onOpen = onOpen
-        _viewModel = State(initialValue: NoteMapViewModel(location: location))
+        _viewModel = State(initialValue: NoteMapViewModel(
+            location: location, regionResolver: regionResolver, placeSuggester: placeSuggester
+        ))
     }
 
     var body: some View {
         Map(position: $cameraPosition) {
-            UserAnnotation { _ in userDot }
+            UserAnnotation { _ in Mappin(.myLocation) }
 
             ForEach(clusters) { cluster in
                 if cluster.ids.count > 1 {
-                    Annotation("", coordinate: coordinate(cluster.center)) {
+                    Annotation("", coordinate: coordinate(cluster.center), anchor: .bottom) {
                         clusterPin(cluster)
                     }
                 } else if let note = notes.first(where: { $0.id == cluster.id }) {
                     Annotation(
                         note.placeName.isEmpty ? "알 수 없는 장소" : note.placeName,
-                        coordinate: coordinate(Coordinate(latitude: note.latitude, longitude: note.longitude))
+                        coordinate: coordinate(Coordinate(latitude: note.latitude, longitude: note.longitude)),
+                        anchor: .bottom
                     ) {
                         notePin(note)
                     }
@@ -47,37 +55,48 @@ struct NoteMapView: View {
             }
         }
         .onMapCameraChange(frequency: .onEnd) { context in
-            // 화면 세로의 약 6%(핀 하나 크기)를 미터로 바꾼 값. 위도 1도는 약 111km
             clusterRadiusMeters = max(10, context.region.span.latitudeDelta * 111_000 * 0.06)
         }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
-        .mapControls {
-            MapUserLocationButton()
-            MapCompass()
+        .onTapGesture {
+            selectedIDs = []
+            isPlaceCardsHidden = true
         }
+        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapControls {}
         .tint(Color.brandMain)
-        .safeAreaInset(edge: .top) {
+        .overlay(alignment: .top) {
             TimelineView(.periodic(from: .now, by: 5)) { _ in statusArea }
         }
-        .safeAreaInset(edge: .bottom) {
-            TimelineView(.periodic(from: .now, by: 5)) { _ in cardArea }
+        .overlay(alignment: .bottom) {
+            VStack(alignment: .trailing, spacing: 7) {
+                if showsRefreshButton { refreshIconButton }
+                cardArea
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.bottom, isCardVisible ? Self.cardBottomInset : Self.refreshButtonBottomInset)
         }
-        .task { await viewModel.refreshLocation() }
-        .fullScreenCover(item: $pickingCluster, onDismiss: openPickedNote) { cluster in
-            CapsulePickerView(
-                notes: viewModel.pickerOrder(notes.filter { cluster.ids.contains($0.id) }),
-                viewModel: viewModel,
-                onOpen: { noteToOpenAfterPicker = $0 }
-            )
-        }
+        .task { await viewModel.loadIfNeeded() }
     }
 
-    // 화면 두 개를 동시에 띄울 수 없어서, 고르기 화면이 닫힌 다음에 연다
-    private func openPickedNote() {
-        guard let note = noteToOpenAfterPicker else { return }
-        noteToOpenAfterPicker = nil
-        onOpen(note)
+    // MARK: 선택한 캡슐
+
+    private var selectedNotes: [Note] {
+        guard !selectedIDs.isEmpty else { return [] }
+        return viewModel.pickerOrder(notes.filter { selectedIDs.contains($0.id) })
     }
+
+    private var currentSelectedNote: Note? {
+        let selected = selectedNotes
+        return selected.first { $0.id == scrolledNoteID } ?? selected.first
+    }
+
+    private func select(_ ids: [UUID]) {
+        selectedIDs = ids
+        scrolledNoteID = viewModel.pickerOrder(notes.filter { ids.contains($0.id) }).first?.id
+        isPlaceCardsHidden = false
+    }
+
+    private static let placeCardSideSpace: CGFloat = 26
 
     // MARK: 핀
 
@@ -94,9 +113,9 @@ struct NoteMapView: View {
 
     private func notePin(_ note: Note) -> some View {
         Button {
-            selectedNoteID = note.id
+            select([note.id])
         } label: {
-            CapsuleOrb(isLocked: !viewModel.isReleased(note), size: note.id == selectedNoteID ? 48 : 36)
+            Mappin(.single)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(viewModel.isReleased(note) ? "열람일이 된 캡슐" : "아직 잠긴 캡슐")
@@ -106,22 +125,14 @@ struct NoteMapView: View {
         Button {
             open(cluster)
         } label: {
-            Text("\(cluster.ids.count)")
-                .font(.subheadline.bold())
-                .foregroundStyle(.primary)
-                .frame(width: 40, height: 40)
-                .background(Color(red: 0.83, green: 0.71, blue: 0.90), in: Circle())
-                .overlay(Circle().stroke(.white, lineWidth: 3))
-                .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+            Mappin(.multiple(count: cluster.ids.count))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("캡슐 \(cluster.ids.count)개")
     }
 
-    /// 흩어져 있으면 확대해서 나누고, 거의 같은 자리면 목록에서 고른다.
     private func open(_ cluster: NoteCluster) {
         guard cluster.spreadMeters > 30 else {
-            pickingCluster = cluster
+            select(cluster.ids)
             return
         }
         let meters = max(cluster.spreadMeters * 4, 100)
@@ -134,66 +145,126 @@ struct NoteMapView: View {
         }
     }
 
-    private var userDot: some View {
-        ZStack {
-            Circle()
-                .fill(Color.brandMain.opacity(0.18))
-                .frame(width: 48, height: 48)
-            Circle()
-                .fill(Color.brandMain)
-                .stroke(.white, lineWidth: 3)
-                .frame(width: 18, height: 18)
-        }
-        .accessibilityLabel("내 위치")
+    // MARK: 하단 카드
+
+    private static let cardBottomInset: CGFloat = 86
+    private static let refreshButtonBottomInset: CGFloat = 65
+
+    private var isCardVisible: Bool {
+        if !selectedNotes.isEmpty { return true }
+        return canShowPlaceCards
     }
 
-    // MARK: 하단 카드
+    private var canShowPlaceCards: Bool {
+        guard !isPlaceCardsHidden else { return false }
+        switch viewModel.locationStatus {
+        case .measured:  return true
+        case .measuring: return viewModel.hasMeasuredLocation
+        default:         return false
+        }
+    }
+
+    private var showsRefreshButton: Bool {
+        switch viewModel.locationStatus {
+        case .idle:      return false
+        case .measuring: return viewModel.hasMeasuredLocation
+        default:         return true
+        }
+    }
+
+    private var refreshIconButton: some View {
+        Button {
+            isPlaceCardsHidden = false
+            Task { await viewModel.refreshLocation() }
+            withAnimation { cameraPosition = .userLocation(fallback: .automatic) }
+        } label: {
+            Image("reload")
+                .resizable()
+                .frame(width: 67, height: 67)
+                .offset(y: 2)
+                .frame(width: 36, height: 36)
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, 20)
+        .accessibilityLabel("새로고침")
+    }
 
     @ViewBuilder
     private var cardArea: some View {
-        if let note = viewModel.mapNotes(from: notes).first(where: { $0.id == selectedNoteID }) {
-            Group {
-                if viewModel.locationStatus == .measuring {
-                    NoteMapCardSkeleton()
-                } else {
-                    NoteMapCard(
-                        note: note,
-                        state: viewModel.state(for: note),
-                        distanceMeters: viewModel.distanceMeters(to: note),
-                        daysUntilRelease: viewModel.daysUntilRelease(for: note),
-                        onOpen: { onOpen(note) },
-                        onClose: { selectedNoteID = nil }
-                    )
-                }
+        let selected = selectedNotes
+        if selected.count == 1, let note = selected.first {
+            TimelineView(.periodic(from: .now, by: 5)) { _ in
+                selectedCard(for: note).padding(.horizontal, Self.placeCardSideSpace)
             }
-            .padding(.horizontal, 16)
+        } else if selected.count > 1 {
+            TimelineView(.periodic(from: .now, by: 5)) { _ in selectedCards(selected) }
+        } else if canShowPlaceCards {
+            placeCards
         }
     }
 
-    // MARK: 근처 캡슐 배너
-
-    private func nearbyBanner(for note: Note) -> some View {
-        Button {
-            selectedNoteID = note.id
-        } label: {
-            HStack(spacing: 12) {
-                CapsuleOrb(isLocked: false, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("근처에 열 수 있는 캡슐이 있어요")
-                        .font(.subheadline.bold())
-                    Text("\(note.placeName.isEmpty ? "알 수 없는 장소" : note.placeName) · \(Int((viewModel.distanceMeters(to: note) ?? 0).rounded()))m")
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+    private func selectedCards(_ selected: [Note]) -> some View {
+        VStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 8) {
+                    ForEach(selected) { note in
+                        selectedCard(for: note)
+                            .containerRelativeFrame(.horizontal)
+                            .id(note.id)
+                    }
                 }
-                Spacer()
-                Image(systemName: "chevron.right")
+                .scrollTargetLayout()
             }
-            .foregroundStyle(.primary)
-            .padding(14)
-            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 20))
-            .shadow(color: .black.opacity(0.1), radius: 10, y: 4)
+            .scrollPosition(id: $scrolledNoteID)
+            .contentMargins(.horizontal, Self.placeCardSideSpace, for: .scrollContent)
+            .scrollClipDisabled()
+            .fixedSize(horizontal: false, vertical: true)
+            .scrollTargetBehavior(.viewAligned)
+
+            PageIndicator(
+                count: selected.count,
+                current: selected.firstIndex { $0.id == scrolledNoteID } ?? 0
+            )
         }
-        .buttonStyle(.plain)
+    }
+
+    private func selectedCard(for note: Note) -> some View {
+        Group {
+            if viewModel.locationStatus == .measuring && !viewModel.hasMeasuredLocation {
+                NoteMapCardSkeleton()
+            } else {
+                Placecard(
+                    viewModel.state(for: note).isAccessible ? .unlocked : .locked,
+                    place: note.placeName.isEmpty ? "알 수 없는 장소" : note.placeName,
+                    date: note.createdAt,
+                    author: note.senderName,
+                    onOpen: { onOpen(note) }
+                )
+            }
+        }
+    }
+
+    private var placeCards: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 9) {
+                ForEach(viewModel.nearbyPlaces) { place in
+                    PlaceRecordCard(.place(name: place.name, address: place.address)) {
+                        onRecord(place)
+                    }
+                    .containerRelativeFrame(.horizontal)
+                }
+                PlaceRecordCard(.unregistered(address: viewModel.currentAddress)) {
+                    onRecord(viewModel.currentAddress.map { PlaceOption(name: $0, address: nil) })
+                }
+                    .containerRelativeFrame(.horizontal)
+            }
+            .scrollTargetLayout()
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .scrollTargetBehavior(.viewAligned)
+        .contentMargins(.horizontal, Self.placeCardSideSpace, for: .scrollContent)
+        .scrollClipDisabled()
+        .id(viewModel.nearbyPlaces.map(\.id))
     }
 
     // MARK: 상단 안내
@@ -201,67 +272,41 @@ struct NoteMapView: View {
     @ViewBuilder
     private var statusArea: some View {
         VStack(spacing: 10) {
+            if let regionName = viewModel.regionName {
+                HeadLocation(regionName)
+            }
+
             switch viewModel.locationStatus {
             case .idle, .measuring:
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text("현재 위치를 확인하고 있어요")
-                }
-                .modifier(FloatingPill())
+                Toast("현재 위치를 확인하고 있어요")
 
             case .measured:
-                if let note = viewModel.nearbyOpenableNote(in: notes) {
-                    nearbyBanner(for: note)
+                if let message = selectedNoteHint {
+                    Toast(message)
                 }
-                refreshButton(title: "새로고침")
+                if let note = viewModel.nearbyOpenableNote(in: notes) {
+                    NearbyBanner(
+                        title: note.placeName.isEmpty ? "알 수 없는 장소" : note.placeName,
+                        distanceMeters: Int((viewModel.distanceMeters(to: note) ?? 0).rounded())
+                    ) {
+                        select([note.id])
+                    }
+                }
 
             case .failed:
-                errorBanner("위치를 확인하지 못했어요. 다시 시도해 주세요")
-                refreshButton(title: "다시 시도")
+                Toast("위치를 확인하지 못했어요. 다시 시도해 주세요")
 
             case .permissionDenied:
-                errorBanner("위치 권한이 필요해요")
-                Button("설정 열기") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                }
-                .modifier(FloatingPill())
-                refreshButton(title: "다시 시도")
+                Toast("위치 권한이 필요해요")
             }
         }
-        .font(.footnote.weight(.medium))
         .padding(.horizontal, 16)
         .padding(.top, 8)
     }
 
-    private func errorBanner(_ message: String) -> some View {
-        Label(message, systemImage: "exclamationmark.circle")
-            .foregroundStyle(Color(red: 0.65, green: 0.15, blue: 0.13))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(Color(red: 0.98, green: 0.86, blue: 0.84), in: RoundedRectangle(cornerRadius: 12))
+    private var selectedNoteHint: String? {
+        guard let note = currentSelectedNote else { return nil }
+        return viewModel.unlockHint(for: note)
     }
 
-    private func refreshButton(title: String) -> some View {
-        Button {
-            Task { await viewModel.refreshLocation() }
-        } label: {
-            HStack(spacing: 6) {
-                Text(title)
-                Image(systemName: "arrow.clockwise")
-            }
-        }
-        .modifier(FloatingPill())
-    }
-}
-
-/// 지도 위에 떠 있는 캡슐
-private struct FloatingPill: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(Color(.systemBackground), in: Capsule())
-            .shadow(color: .black.opacity(0.1), radius: 8, y: 3)
-    }
 }
