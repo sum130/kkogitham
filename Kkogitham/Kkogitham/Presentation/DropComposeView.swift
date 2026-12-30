@@ -24,9 +24,14 @@ struct DropComposeView: View {
 
     private let onSaved: () -> Void
 
-    init(repository: any NoteRepository, location: any LocationProviding, onSaved: @escaping () -> Void = {}) {
+    init(
+        repository: any NoteRepository,
+        location: any LocationProviding,
+        initialPlaceName: String = "",
+        onSaved: @escaping () -> Void = {}
+    ) {
         self.onSaved = onSaved
-        _viewModel = State(initialValue: DropComposeViewModel(repository: repository, location: location))
+        _viewModel = State(initialValue: DropComposeViewModel(repository: repository, location: location, initialPlaceName: initialPlaceName))
     }
 
     var body: some View {
@@ -100,7 +105,7 @@ struct DropComposeView: View {
                 Task {
                     let data = try? await item.loadTransferable(type: Data.self)
                     await viewModel.setPhoto(data)
-                    pickerItem = nil   // 같은 사진을 다시 고를 수 있게
+                    pickerItem = nil
                 }
             }
         }
@@ -110,7 +115,6 @@ struct DropComposeView: View {
 
     private func flip() {
         let target: Side = side == .front ? .back : .front
-        // 포커스를 먼저 옮겨야 키보드가 내려갔다 올라오지 않는다
         focus = target == .back ? .content : .place
         withAnimation(.easeInOut(duration: 0.55)) { side = target }
     }

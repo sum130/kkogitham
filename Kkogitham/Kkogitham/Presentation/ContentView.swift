@@ -13,19 +13,52 @@ struct ContentView: View {
     @Query(sort: \Note.createdAt, order: .reverse) private var notes: [Note]
 
     @State private var selectedTab: AppTab = .map
-    @State private var isComposePresented = false
+    /// 작성 화면을 열 요청. 미리 채울 장소 이름을 화면과 한 묶음으로 넘긴다. (따로 두면 화면이 뜰 때 이전 값이 쓰일 수 있다)
+    @State private var composeRequest: ComposeRequest?
     @State private var unlockedNoteToPresent: Note?
     @State private var didSaveInCompose = false
     @State private var permissionPrompt: NearbyAlertPermissionViewModel?
+    /// 하단 묶음(캡슐 남기기 버튼 + 탭바)의 높이. 지도 카드가 그 위로 올라가도록 알려 준다.
+    @State private var bottomBarFrame: CGRect = .zero
+    #if DEBUG
+    @State private var isDebugPresented = false
+    #endif
     
     enum AppTab {
         case map
         case archive
-        #if DEBUG
-        case debug
-        #endif
+    }
+
+    private let regionResolver = GeocoderRegionNameResolver()
+    private let placeSuggester = MapKitPlaceSuggester()
+
+    /// 탭바 컴포넌트(`FloatingTabBar`)와 이 화면의 선택 탭을 이어 준다.
+    private var floatingTab: Binding<FloatingTabBar.Tab> {
+        Binding(
+            get: { selectedTab == .archive ? .archive : .map },
+            set: { selectedTab = $0 == .archive ? .archive : .map }
+        )
     }
     
+    private static let tabBarBottomMargin: CGFloat = 40
+
+    /// 화면 맨 아래에서 탭바 위쪽까지의 높이. (탭바 높이 + 화면 아래 여백)
+    private var tabBarTopFromScreenBottom: CGFloat {
+        bottomBarFrame.height + Self.tabBarBottomMargin
+    }
+
+    /// 보관함 목록이 비워 둘 하단 높이. 안전 영역은 이미 비어 있으므로 그만큼 뺀다.
+    private var archiveBottomInset: CGFloat {
+        max(0, tabBarTopFromScreenBottom - Self.bottomSafeInset)
+    }
+
+    /// 하단 안전 영역 높이. 홈 표시줄이 있는 기기는 약 34, 없는 기기는 0
+    private static var bottomSafeInset: CGFloat {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first?.keyWindow?.safeAreaInsets.bottom ?? 0
+    }
+
     private var repository: SwiftDataNoteRepository {
         SwiftDataNoteRepository(modelContext: modelContext)
     }
@@ -34,34 +67,28 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             // 메인 지도 탭 (Features/Map/MapView)
             NavigationStack {
-                NoteMapView(notes: notes, location: LocationService.shared) { note in
+                NoteMapView(
+                    notes: notes,
+                    location: LocationService.shared,
+                    regionResolver: regionResolver,
+                    placeSuggester: placeSuggester,
+                    onRecord: { place in
+                        composeRequest = ComposeRequest(placeName: place?.name ?? "")
+                    }
+                ) { note in
                     unlockedNoteToPresent = note
                 }
-                    .safeAreaInset(edge: .bottom) {
-                        Button {
-                            isComposePresented = true
-                        } label: {
-                            Label("지금 여기에 쪽지 묻기", systemImage: "plus")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color.brandMain)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 12)
-                    }
                 .toolbar(.hidden, for: .navigationBar)
             }
-            .fullScreenCover(isPresented: $isComposePresented, onDismiss: presentPermissionPromptIfNeeded) {
+            // 시스템 탭바 숨김은 TabView가 아니라 각 탭의 내용에 걸어야 적용된다.
+            .toolbar(.hidden, for: .tabBar)
+            .fullScreenCover(item: $composeRequest, onDismiss: presentPermissionPromptIfNeeded) { request in
                 DropComposeView(
                     repository: repository,
                     location: LocationService.shared,
+                    initialPlaceName: request.placeName,
                     onSaved: { didSaveInCompose = true }
                 )
-            }
-            .tabItem {
-                Label("지도", systemImage: "map")
             }
             .tag(AppTab.map)
             
@@ -108,17 +135,35 @@ struct ContentView: View {
                 .navigationTitle("보관함")
                 .navigationBarTitleDisplayMode(.inline)
             }
-            .tabItem {
-                Label("보관함", systemImage: "archivebox")
-            }
+            .toolbar(.hidden, for: .tabBar)
+            .safeAreaPadding(.bottom, archiveBottomInset)
             .tag(AppTab.archive)
             
-            #if DEBUG
-            GeofenceDebugView()
-                .tabItem { Label("실측", systemImage: "scope") }
-                .tag(AppTab.debug)
-            #endif
         }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 12) {
+                FloatingTabBar(selection: floatingTab)
+                    .padding(.horizontal, 96)
+            }
+            .background(GeometryReader { proxy in
+                Color.clear.preference(key: BottomBarFrameKey.self, value: proxy.frame(in: .global))
+            })
+            .padding(.bottom, Self.tabBarBottomMargin)
+            .ignoresSafeArea(.container, edges: .bottom)
+        }
+        .onPreferenceChange(BottomBarFrameKey.self) { bottomBarFrame = $0 }
+        #if DEBUG
+        .overlay(alignment: .topLeading) {
+            Button("실측") { isDebugPresented = true }
+                .typography(.body3_m_14)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.brandLighten100, in: Capsule())
+                .padding(.leading, 16)
+                .padding(.top, 8)
+        }
+        .sheet(isPresented: $isDebugPresented) { GeofenceDebugView() }
+        #endif
         .sheet(item: $permissionPrompt) { viewModel in
             NearbyAlertPermissionSheet(viewModel: viewModel)
         }
@@ -147,4 +192,15 @@ struct ContentView: View {
 #Preview {
     ContentView()
         .modelContainer(try! KkogithamModelContainer.create(isStoredInMemoryOnly: true))
+}
+
+/// 작성 화면을 여는 요청. 주변 가게 카드에서 고른 상호(직접 입력이면 빈 값)를 함께 담는다.
+private struct ComposeRequest: Identifiable {
+    let id = UUID()
+    let placeName: String
+}
+
+private struct BottomBarFrameKey: PreferenceKey {
+    static var defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = nextValue() }
 }

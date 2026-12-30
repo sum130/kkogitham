@@ -67,7 +67,7 @@ struct Placecard: View {
                 Text(place)
                     .typography(.body1_sb_16)
                     .foregroundStyle(Color.brandDarken500)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
 
             dateAndAuthor
